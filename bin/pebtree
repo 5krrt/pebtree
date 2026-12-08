@@ -3284,8 +3284,19 @@ nav .count.alarm{background:#FF5C5C!important;color:#120d02!important}
 /* crowded (10+ tiles): slimmer status lines so the terminals keep the room */
 .wallgrid.dense .whd{height:19px;font-size:10.5px;gap:6px}.wallgrid.dense .whd b{font-size:11.5px}.wallgrid.dense .whd .wix{min-width:22px}.wallgrid.dense .whd button{width:17px;height:16px;font-size:11px}
 .wallgrid.dense .wbody .xt{inset:2px 3px 2px 5px}
+/* by repo: a column per repo, each laid out like a small wall of its own */
+.wallgrid.bycol{flex-direction:row}
+.wcol{min-width:0;display:flex;flex-direction:column;gap:6px}
+.wcolh{display:flex;align-items:center;gap:10px;height:18px;padding:0 2px 4px;font:700 12.5px/1 var(--wf);color:#FFE7C2;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid rgba(255,179,71,.35);text-shadow:0 0 6px rgba(255,160,40,.35);white-space:nowrap;overflow:hidden}
+.wcolh .wcoln{color:#d9b47a;font-weight:400;text-shadow:none}
+.wcolh .wcols{display:flex;gap:10px;margin-left:auto;font-size:11px;letter-spacing:0;text-transform:none;font-weight:600}.wcolh .wcols i{font-style:normal}
+.wcolh .wcols .perm{color:#FF6B6B}.wcolh .wcols .ask{color:var(--ak0)}.wcolh .wcols .work{color:var(--wk0)}.wcolh .wcols .done{color:var(--ok0)}
+.wcolb{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}body.wallmax .wcolb{gap:6px}
+.wseg{display:inline-flex}.wseg button{border-radius:0!important}.wseg button+button{border-left:0!important}.wseg button:first-child{border-radius:2px 0 0 2px!important}.wseg button:last-child{border-radius:0 2px 2px 0!important}
+.wallbar .wseg button.on{background:rgba(255,179,71,.22)!important;color:#FFE7C2!important}
+.wpcols{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;font-size:12.5px}.wpcols input{width:220px;margin:0;font-family:ui-monospace,"SF Mono",Menlo,monospace}
 /* zoom: one tile takes the whole wall until you zoom back out */
-.wallgrid.zoomed .wrow:not(:has(.zoom)),.wallgrid.zoomed .wtile:not(.zoom){display:none}
+.wallgrid.zoomed .wcol:not(:has(.zoom)),.wallgrid.zoomed .wrow:not(:has(.zoom)),.wallgrid.zoomed .wtile:not(.zoom){display:none}
 .wallempty[hidden]{display:none}.wallempty{position:absolute;inset:40px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#d9b47a;font-size:13px;text-shadow:0 0 6px rgba(255,160,40,.35)}
 .wallempty b{font-size:18px;font-weight:700;color:var(--amb)}
 .wallempty button{font:600 12.5px/1 var(--wf)!important;border-radius:2px!important;background:var(--amb)!important;color:var(--ink0)!important;border:0!important;padding:8px 14px!important;box-shadow:0 0 16px rgba(255,160,40,.4)}
@@ -4734,20 +4745,38 @@ document.addEventListener('dblclick',function(e){var h=e.target.closest&&e.targe
     if(!d.t){if(Math.abs(e.clientX-d.x)+Math.abs(e.clientY-d.y)<6)return;d.t=d.from;d.t.tile.classList.add('dragging');document.body.classList.add('wdragging');
       d.ghost=document.createElement('div');d.ghost.className='wghost '+(d.t.st||'none');d.ghost.textContent=d.t.tile.querySelector('.whd b').textContent||d.t.session;document.body.appendChild(d.ghost)}
     e.preventDefault();d.ghost.style.transform='translate('+(e.clientX+14)+'px,'+(e.clientY+10)+'px)';
-    var el=document.elementFromPoint(e.clientX,e.clientY),w=el&&el.closest&&el.closest('.wtile');clear();if(!w||w===d.t.tile)return;
+    var el=document.elementFromPoint(e.clientX,e.clientY),w=el&&el.closest&&el.closest('.wtile');clear();if(!w||w===d.t.tile||(w.dataset.col||'')!==(d.t.tile.dataset.col||''))return;
     var r=w.getBoundingClientRect();d.mark=w;w.classList.add(e.clientX<r.left+r.width/2?'dropl':'dropr')});
   document.addEventListener('pointerup',function(e){if(!d||e.pointerId!==d.id)return;if(d.t&&d.mark){var k=d.t.key,after=d.mark.classList.contains('dropr'),
     keys=WALL.tiles.map(function(t){return t.key}).filter(function(x){return x!==k}),to=keys.indexOf(d.mark.dataset.wk)+(after?1:0);end();wallMove(k,to);return}end()});
   document.addEventListener('pointercancel',end);window.addEventListener('blur',end)})();
-function wallNudge(d){var t=WALL.tiles.find(function(q){return q.tile.contains(document.activeElement)});if(!t)return;wallMove(t.key,WALL.tiles.indexOf(t)+d)}
+function wallNudge(d){var t=WALL.tiles.find(function(q){return q.tile.contains(document.activeElement)});if(!t)return;var o=WALL.tiles[WALL.tiles.indexOf(t)+d];if(!o||(o.tile.dataset.col||'')!==(t.tile.dataset.col||''))return;wallMove(t.key,WALL.tiles.indexOf(t)+d)}
 function dropTile(t){if(WALL.zoom===t.key)wallZoom('');t.closed=true;clearTimeout(t.rt);try{t.ws&&t.ws.close()}catch(e){}t.term.dispose();t.tile.remove();WALL.tiles=WALL.tiles.filter(function(x){return x!==t})}
 // rows of tiles that fill the grid; the row count that gives every tile the most room (a terminal reads best wider than tall)
+// The row count that gives every tile the most room in a W×H box (a terminal reads best a little wider than tall).
+function wallRows(n,W,H){var best=1,score=-1;for(var r=1;r<=n;r++){var s=Math.min(W/Math.ceil(n/r)/1.8,H/r);if(s>score+1){score=s;best=r}}return best}
+function wallFill(box,tiles,rows){var n=tiles.length,i=0,out=[];for(var k=0;k<rows;k++){var c=Math.floor(n/rows)+(k<n%rows?1:0),row=document.createElement('div');row.className='wrow';for(var j=0;j<c;j++)row.appendChild(tiles[i++].tile);out.push(row)}box.replaceChildren.apply(box,out)}
+// By repo: one column per name you list (matched against the repo's name), and Other for the rest.
+function wallByRepo(){return lsGet('pebtree-wall-group')!=='0'}
+function wallColNames(){var v=lsGet('pebtree-wall-cols');return String(v==null?'Ditto, UGC':v).split(',').map(function(x){return x.trim()}).filter(Boolean)}
+function wallRepo(t){var x=termSess(t.host,t.session);if(x&&x.repo)return x.repo;var h=(S.hosts||[]).find(function(q){return q.id===t.host}),q=h&&(h.terms||[]).find(function(q){return q.session===t.session});return q?String(q.cwd||'').split('/').pop():''}
+function wallGroups(){var norm=function(v){return String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'')},gs=wallColNames().map(function(c){return {name:c,k:norm(c),tiles:[]}}).concat([{name:'Other',k:'',tiles:[]}]);
+  WALL.tiles.forEach(function(t){var r=norm(wallRepo(t)),g=gs.find(function(g){return g.k&&r.indexOf(g.k)>=0})||gs[gs.length-1];g.tiles.push(t);t.tile.dataset.col=g.name});
+  return gs.filter(function(g){return g.tiles.length})}
 function layoutWall(force){var g=$('wallgrid');if(!g)return;var n=WALL.tiles.length,W=g.clientWidth,H=g.clientHeight;if(!n||!W||!H)return;
-  var best=1,score=-1;for(var r=1;r<=n;r++){var s=Math.min(W/Math.ceil(n/r)/1.8,H/r);if(s>score+1){score=s;best=r}}
-  g.classList.toggle('dense',n>=10);var sig=best+':'+WALL.tiles.map(function(t){return t.key}).join(',');
-  if(force||sig!==WALL.sig){WALL.sig=sig;var ae=document.activeElement,rows=[],i=0;
-    for(var k=0;k<best;k++){var c=Math.floor(n/best)+(k<n%best?1:0),row=document.createElement('div');row.className='wrow';for(var j=0;j<c;j++)row.appendChild(WALL.tiles[i++].tile);rows.push(row)}
-    g.replaceChildren.apply(g,rows);if(ae&&ae.isConnected&&g.contains(ae))ae.focus()}
+  g.classList.toggle('dense',n>=10);var ae=document.activeElement,sig;
+  if(wallByRepo()){var gs=wallGroups(),GAP=8,HD=24,avail=W-GAP*(gs.length-1),
+      // each column as wide as its share of the tiles, so tiles come out about the same size; none narrower than a sixth
+      ws=gs.map(function(x){return Math.max(avail/6,avail*x.tiles.length/n)}),sum=ws.reduce(function(a,b){return a+b},0);ws=ws.map(function(w){return w*avail/sum});
+    WALL.tiles=[].concat.apply([],gs.map(function(x){return x.tiles})); // numbering and stepping follow the columns
+    var rows=gs.map(function(x,i){return wallRows(x.tiles.length,ws[i],H-HD)});
+    sig='c:'+gs.map(function(x,i){return x.name+'='+rows[i]+':'+x.tiles.map(function(t){return t.key}).join(',')}).join('|');
+    if(force||sig!==WALL.sig){WALL.sig=sig;g.classList.add('bycol');
+      g.replaceChildren.apply(g,gs.map(function(x,i){var c=document.createElement('div');c.className='wcol';c.dataset.col=x.name;c.style.flex=ws[i]+' 1 0';
+        c.innerHTML='<div class="wcolh"><b>'+esc(x.name)+'</b><span class="wcoln">'+x.tiles.length+'</span><span class="wcols"></span></div><div class="wcolb"></div>';wallFill(c.lastChild,x.tiles,rows[i]);return c}))}}
+  else{var best=wallRows(n,W,H);sig=best+':'+WALL.tiles.map(function(t){return t.key}).join(',');
+    if(force||sig!==WALL.sig){WALL.sig=sig;g.classList.remove('bycol');WALL.tiles.forEach(function(t){delete t.tile.dataset.col});wallFill(g,WALL.tiles,best)}}
+  if(ae&&ae.isConnected&&g.contains(ae)&&document.activeElement!==ae)ae.focus();
   requestAnimationFrame(function(){WALL.tiles.forEach(fitTerm)})}
 function renderWall(){if(!WALL||!$('wallgrid')||!S||S.loading)return;var all=wallAll(),want=wallWanted(all),keep={},p=wallPicked();
   // tiles are made only once you open the wall; after that they stay attached, so coming back is instant
@@ -4773,12 +4802,15 @@ function paintWall(all){var n={perm:0,ask:0,work:0,done:0},alarm=[];
     if(hd._h!==h){hd._h=h;var ws=hd.querySelector('.wst');ws.innerHTML=c.lb?'<span class="wic">'+c.ic+'</span>':'';ws.title=c.lb.toLowerCase();ws.setAttribute('aria-label',c.lb.toLowerCase());hd.querySelector('b').textContent=lb;hd.querySelector('.wsub').textContent=sub;hd.title=tip||lb}});
   var el=$('c-wall'),need=n.perm+n.ask;if(el){el.textContent=need?String(need):'';el.classList.toggle('turn',!!need);el.classList.toggle('alarm',!!n.perm);el.dataset.tip=n.perm?n.perm+' waiting on your permission':need?need+' on the wall asking you something':''}
   if(view!=='wall')return;
+  document.querySelectorAll('#wallgrid .wcol').forEach(function(c){var m={perm:0,ask:0,work:0,done:0};WALL.tiles.forEach(function(t){if(t.tile.dataset.col===c.dataset.col&&m[t.st]!=null)m[t.st]++});
+    var h=['perm','ask','work','done'].filter(function(k){return m[k]}).map(function(k){return '<i class="'+k+'">'+m[k]+' '+WALL_ST[k].lb.toLowerCase()+'</i>'}).join('');var el=c.querySelector('.wcols');if(el._h!==h){el._h=h;el.innerHTML=h}});
   // red alert: a strip under the bar naming every session waiting on your permission, one click to it
   $H('wallalarm').html=alarm.length?'<span class="wamark">⚠ PERMISSION NEEDED</span>'+alarm.map(function(a){return '<button data-walarm="'+esc(a.t.key)+'" title="'+esc(a.what||a.lb)+'"><b>'+esc(a.lb)+'</b>'+(a.what?'<span>'+esc(a.what)+'</span>':'')+'</button>'}).join(''):'';
   $('wallalarm').hidden=!alarm.length;$('wallempty').hidden=WALL.tiles.length>0||!S.hosts;
   var p=wallPicked(),fs=!!document.fullscreenElement||!!WALL.pseudo,max=document.body.classList.contains('wallmax'),
     chip=function(k){return '<button class="wchip '+k+(n[k]?'':' zero')+'" data-wnext="'+k+'" data-tip="'+(n[k]?'Jump to the next one':'None right now')+'"><b>'+n[k]+'</b>'+WALL_ST[k].lb.toLowerCase()+'</button>'};
   $H('wallbar').html='<span class="wcount">'+WALL.tiles.length+' terminal'+(WALL.tiles.length===1?'':'s')+'</span><button data-wpickopen="1" data-tip="Choose which terminals are on the wall">'+(p?'picked: '+WALL.tiles.length:'all agents')+' ▾</button>'+(n.perm?chip('perm'):'')+chip('ask')+chip('work')+chip('done')+'<span class="grow"></span>'+
+    '<span class="wseg"><button data-wgroup="0" class="'+(wallByRepo()?'':'on')+'" data-tip="One grid, in the order you dragged them">grid</button><button data-wgroup="1" class="'+(wallByRepo()?'on':'')+'" data-tip="A column per repo: '+esc(wallColNames().concat(['Other']).join(' / '))+' · change them in the picker">by repo</button></span>'+
     '<button data-wfont="-1" data-tip="Smaller text">A−</button><button data-wfont="1" data-tip="Larger text">A+</button>'+(fs?'':'<button data-wmax="1" data-tip="'+(max?'Show the sidebar again':'Hide the sidebar')+'">'+(max?'sidebar':'hide sidebar')+'</button>')+
     '<button class="primary" data-wfs="1" data-tip="'+(fs?'Leave fullscreen · or hold Esc':'Fullscreen · ⌘⇧F. Esc still goes to the terminal; hold Esc to leave')+'">'+(fs?'exit fullscreen':'fullscreen')+'</button>'}
 // Fullscreen takes the whole screen for the wall. Esc stays the terminal's (Claude and Codex use it to interrupt):
@@ -4796,7 +4828,8 @@ function wallWhat(m){var l=String(m.context||'').split('\n').map(function(v){ret
 function wallNext(st){var list=WALL.tiles.filter(function(t){return t.st===st});if(!list.length)return;var i=(WALL.nth[st]=((WALL.nth[st]==null?-1:WALL.nth[st])+1)%list.length),t=list[i];if(WALL.zoom&&WALL.zoom!==t.key)wallZoom(t.key);t.term.focus();t.tile.scrollIntoView({block:'nearest'})}
 function wallPickDialog(){function paint(){var all=wallAll(),p=wallPicked(),on={};wallWanted(all).forEach(function(a){on[a.key]=1});
     var h='<div class="dlghead"><h3>Terminals on the wall</h3><button class="xbtn" id="dlgCancelX" data-tip="Close · Esc"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+
-      '<div class="wpbtns" style="margin-bottom:12px"><button data-wpall="agents" class="'+(p?'':'primary')+'" data-tip="Every Claude and Codex session, new ones included">All agents</button><button data-wpall="all">Every terminal</button><button data-wpall="none">None</button></div><div class="wpick">';
+      '<div class="wpbtns" style="margin-bottom:12px"><button data-wpall="agents" class="'+(p?'':'primary')+'" data-tip="Every Claude and Codex session, new ones included">All agents</button><button data-wpall="all">Every terminal</button><button data-wpall="none">None</button></div>'+
+      '<label class="wpcols"><span>Repo columns</span><input id="wpCols" class="ntin" value="'+esc(wallColNames().join(', '))+'" placeholder="Ditto, UGC" spellcheck="false"><span class="muted small">then Other · a column takes every repo whose name contains it</span></label><div class="wpick">';
     (S.hosts||[]).forEach(function(ho){var rows=all.filter(function(a){return a.host===ho.id});if(!rows.length&&ho.up)return;
       h+='<div><div class="tshead"><span class="tsdot '+(ho.up?'ok':'bad')+'"></span>'+esc(ho.label)+'</div>'+(rows.length?rows.map(function(a){var x=termSess(a.host,a.session),st=wallState(a),ag=wallAgent(a);
         return '<label class="wprow"><input type="checkbox" data-wpick="'+esc(a.key)+'"'+(on[a.key]?' checked':'')+'><span class="tsdot" style="'+(WALL_ST[st].dot?'background:'+WALL_ST[st].dot:'')+'"></span><div class="grow"><b>'+esc(x?termTopic(x)||treeName(x.tree):a.session)+'</b><div class="small muted tsclip">'+esc((ag||a.q.cmd)+' · '+a.session+' · '+ago(a.q.activity))+'</div></div></label>'}).join(''):'<div class="small muted">Offline.</div>')+'</div>'});
@@ -4804,14 +4837,16 @@ function wallPickDialog(){function paint(){var all=wallAll(),p=wallPicked(),on={
     $('dlgCancel').onclick=$('dlgCancelX').onclick=function(){$('dlg').close()}}
   paint();if(!$('dlg').open)$('dlg').showModal();
   $('dlgBody').onclick=function(e){var b=e.target.closest('[data-wpall]');if(!b)return;var k=b.dataset.wpall;wallSave(k==='agents'?null:k==='none'?[]:wallAll().map(function(a){return a.key}));renderWall();paint()};
+  $('dlgBody').oninput=function(e){if(e.target.id!=='wpCols')return;lsSet('pebtree-wall-cols',e.target.value);if(!wallByRepo())lsSet('pebtree-wall-group','1');layoutWall(true);paintWall(wallAll())};
   $('dlgBody').onchange=function(e){var c=e.target.closest('[data-wpick]');if(!c)return;var keys=wallWanted(wallAll()).map(function(a){return a.key}),k=c.dataset.wpick;
     keys=keys.filter(function(x){return x!==k});if(c.checked)keys.push(k);wallSave(keys);renderWall();paint()}}
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-wpickopen],[data-wnext],[data-wfont],[data-wmax],[data-wfs],[data-wzoom],[data-walarm],[data-wopen],[data-wdrop],[data-wfocus]');if(!b)return;
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-wpickopen],[data-wnext],[data-wfont],[data-wmax],[data-wfs],[data-wzoom],[data-walarm],[data-wgroup],[data-wopen],[data-wdrop],[data-wfocus]');if(!b)return;
   if(b.dataset.wpickopen){wallPickDialog();return}
   if(b.dataset.wnext){wallNext(b.dataset.wnext);return}
   if(b.dataset.wfont){WALL.font=Math.max(8,Math.min(18,WALL.font+ +b.dataset.wfont));lsSet('pebtree-wall-font',String(WALL.font));WALL.tiles.forEach(function(t){t.term.options.fontSize=WALL.font});layoutWall(true);return}
   if(b.dataset.wmax){lsSet('pebtree-wall-max',lsGet('pebtree-wall-max')?'':'1');wallMaxSync();renderWall();setTimeout(function(){layoutWall(true)},50);return}
   if(b.dataset.wfs){wallFullscreen();return}
+  if(b.dataset.wgroup){lsSet('pebtree-wall-group',b.dataset.wgroup);renderWall();layoutWall(true);paintWall(wallAll());return}
   if(b.dataset.wzoom){e.stopPropagation();wallZoom(b.dataset.wzoom);return}
   if(b.dataset.walarm){var w=WALL.tiles.find(function(q){return q.key===b.dataset.walarm});if(w){if(WALL.zoom!==w.key)wallZoom(w.key);else w.term.focus()}return}
   if(b.dataset.wopen){e.stopPropagation();var t=WALL.tiles.find(function(q){return q.key===b.dataset.wopen});if(t)openTerm(t.host,t.session);return}
