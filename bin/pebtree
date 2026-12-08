@@ -3238,12 +3238,18 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 /* a tile: a bezel lit by its state, with a soft bloom; the header is a tmux-style status line in inverse video */
 .wtile{--c:#5a4320;--gl:rgba(255,160,40,.10);position:relative;flex:1;min-width:0;display:flex;flex-direction:column;background:#100b04;border:1px solid var(--c);border-radius:4px;overflow:hidden;box-shadow:0 0 22px -6px var(--gl),inset 0 0 30px rgba(0,0,0,.55);transition:background-color .4s,border-color .4s,box-shadow .4s}
 .wtile.focus{outline:2px solid #FFE7C2;outline-offset:1px}
+/* dragging a tile: it fades where it was, and a lit edge shows where it will land */
+.wtile.dragging{opacity:.3}body.wdragging,body.wdragging *{cursor:grabbing!important;user-select:none}
+.wghost{position:fixed;left:0;top:0;z-index:1000;pointer-events:none;padding:5px 10px;border-radius:3px;font:700 12px/1 ui-monospace,"SF Mono",Menlo,monospace;background:#2a1f0e;color:#FFE7C2;border:1px solid #FFB347;box-shadow:0 0 18px rgba(255,160,40,.45);white-space:nowrap}
+.wghost.done{background:#9BE06B;color:#120d02}.wghost.work{background:#FFB000;color:#120d02}.wghost.ask{background:#FF6A1A;color:#120d02}.wghost.perm{background:#FF5C5C;color:#120d02}
+.wtile.dropl::before,.wtile.dropr::before{content:'';position:absolute;top:0;bottom:0;width:4px;background:#FFE7C2;box-shadow:0 0 14px 2px rgba(255,231,194,.8);z-index:6;pointer-events:none}
+.wtile.dropl::before{left:0}.wtile.dropr::before{right:0}
 /* waiting on you for 10 minutes (its turn is done): a slow green breath, so it is not forgotten */
 .wtile.nudge::after{box-shadow:inset 0 0 0 2px var(--ok0),inset 0 0 42px rgba(155,224,107,.32);animation:wglow 4s ease-in-out infinite;will-change:opacity}
 /* stale: a plain terminal (no agent) with nothing in it for 10 minutes. Dimmed back, not hidden; hover or click it and it lights up again */
 .wtile.stale{opacity:.45;filter:saturate(.6) brightness(.85);box-shadow:inset 0 0 30px rgba(0,0,0,.55);transition:opacity .6s,filter .6s}
 .wtile.stale:hover,.wtile.stale.focus{opacity:1;filter:none}
-.whd{display:flex;align-items:center;gap:8px;padding:0 3px 0 0;font:400 11.5px/1 var(--wf);flex:none;height:22px;background:#2a1f0e;color:#e9cf9f;cursor:pointer;white-space:nowrap;position:relative;overflow:hidden;transition:background-color .4s,color .4s}
+.whd{display:flex;align-items:center;gap:8px;padding:0 3px 0 0;font:400 11.5px/1 var(--wf);flex:none;height:22px;background:#2a1f0e;color:#e9cf9f;cursor:grab;white-space:nowrap;position:relative;overflow:hidden;transition:background-color .4s,color .4s}
 .whd .wix{align-self:stretch;display:grid;place-items:center;min-width:26px;padding:0 5px;background:rgba(0,0,0,.18);font-weight:700}
 .whd .wst{font-weight:800;display:inline-flex;align-items:center;margin-right:-2px}
 .whd .wst:empty{display:none}
@@ -4223,6 +4229,8 @@ var SHORTCUTS=[
   {keys:['⌘','⇧','['],desc:'Previous session card (or conversation)',match:function(e){return e.metaKey&&e.shiftKey&&e.code==='BracketLeft'},run:function(){view==='wall'?wallStep(-1):stepCard(-1)}},
   {keys:['⌘','⇧',']'],desc:'Next session card (or conversation)',match:function(e){return e.metaKey&&e.shiftKey&&e.code==='BracketRight'},run:function(){view==='wall'?wallStep(1):stepCard(1)}},
   {keys:['⌘','⇧','↵'],desc:'Wall: zoom the tile you are in to the whole wall, and back',match:function(e){return view==='wall'&&e.metaKey&&e.shiftKey&&e.key==='Enter'},run:function(){var t=WALL.tiles.find(function(q){return q.tile.contains(document.activeElement)});if(t)wallZoom(t.key);else if(WALL.zoom)wallZoom('')}},
+  {keys:['⌘','⇧','←'],desc:'Wall: move the tile you are in one place earlier',match:function(e){return view==='wall'&&e.metaKey&&e.shiftKey&&e.key==='ArrowLeft'},run:function(){wallNudge(-1)}},
+  {keys:['⌘','⇧','→'],desc:'Wall: move the tile you are in one place later',match:function(e){return view==='wall'&&e.metaKey&&e.shiftKey&&e.key==='ArrowRight'},run:function(){wallNudge(1)}},
   {keys:['⌘','⇧','F'],desc:'Wall fullscreen (Esc still reaches the terminal; hold Esc to leave)',match:function(e){return e.metaKey&&e.shiftKey&&e.code==='KeyF'},run:function(){wallFullscreen()}},
   // Outside a text box ⌘Z is always ours: Arc reopens the last closed tab on an unhandled ⌘Z.
   {keys:['⌘','Z'],desc:'Bring back the session you just replied to',match:function(e){var a=document.activeElement,typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT')&&a.value;return e.metaKey&&!e.shiftKey&&(e.key==='z'||e.key==='Z')&&!typing},run:function(){if(!LAST_SENT||!S.sessions.some(function(q){return q.tree===LAST_SENT.tree})){toast('Nothing to bring back yet');return}var t=LAST_SENT.tree;location.hash='overview';openConvo(t);toast('Back to '+treeName(t))}},
@@ -4692,8 +4700,15 @@ function wallAgent(a){var x=termSess(a.host,a.session);return x&&x.claudeState!=
 function wallState(a){var x=termSess(a.host,a.session);if(x&&x.claudeState!=='none')return x.menu?(x.menu.kind==='permission'?'perm':'ask'):x.claudeState==='working'?'work':'done';return a.q&&a.q.agent?a.q.agentState||'done':'none'}
 // what you picked, in the order you picked it; until you pick, every Claude and Codex session
 function wallPicked(){var v=lsGet('pebtree-wall');if(v==null)return null;try{var j=JSON.parse(v);return Array.isArray(j)?j:null}catch(e){return null}}
-function wallWanted(all){var p=wallPicked();if(p)return p.map(function(k){return all.find(function(a){return a.key===k})}).filter(Boolean);
-  return all.filter(wallAgent).sort(function(a,b){return a.key<b.key?-1:a.key>b.key?1:0})}
+function wallWanted(all){var p=wallPicked(),list=p?p.map(function(k){return all.find(function(a){return a.key===k})}).filter(Boolean):all.filter(wallAgent).sort(function(a,b){return a.key<b.key?-1:a.key>b.key?1:0});
+  var o=wallOrder();if(!o.length)return list;var at=function(k){var i=o.indexOf(k);return i<0?1e6:i};
+  return list.map(function(a,i){return [a,i]}).sort(function(x,y){return (at(x[0].key)-at(y[0].key))||(x[1]-y[1])}).map(function(x){return x[0]})}
+// the order you dragged the tiles into
+function wallOrder(){try{var j=JSON.parse(lsGet('pebtree-wall-order')||'[]');return Array.isArray(j)?j:[]}catch(e){return []}}
+function wallMove(k,to){var keys=WALL.tiles.map(function(t){return t.key}),i=keys.indexOf(k);if(i<0)return;keys.splice(i,1);to=Math.max(0,Math.min(keys.length,to));keys.splice(to,0,k);
+  // keep the place of tiles that are not on the wall right now (a host offline, a session gone for a moment)
+  var rest=wallOrder().filter(function(x){return keys.indexOf(x)<0});lsSet('pebtree-wall-order',JSON.stringify(keys.concat(rest)));renderWall();
+  var t=WALL.tiles.find(function(q){return q.key===k});if(t)setTimeout(function(){t.term.focus()},0)}
 function wallSave(keys){lsSet('pebtree-wall',keys==null?null:JSON.stringify(keys));if(keys==null)try{localStorage.removeItem('pebtree-wall')}catch(e){}}
 function wallTile(a){var el=document.createElement('div');el.className='wtile';el.dataset.wk=a.key;
   el.innerHTML='<div class="whd" data-wfocus="'+esc(a.key)+'"><span class="wix"></span><span class="wdot"></span><span class="wst"></span><b></b><span class="wsub"></span><button data-wzoom="'+esc(a.key)+'" data-tip="Zoom this one to the whole wall · double-click the bar · ⌘⇧↵">⤢</button><button data-wopen="'+esc(a.key)+'" data-tip="Open in Terminals">↗</button><button data-wdrop="'+esc(a.key)+'" data-tip="Take off the wall · the session keeps running">×</button></div><div class="wbody"></div>';
@@ -4712,6 +4727,22 @@ function wallTile(a){var el=document.createElement('div');el.className='wtile';e
 function wallZoom(k){WALL.zoom=WALL.zoom===k||!k?'':k;var g=$('wallgrid');g.classList.toggle('zoomed',!!WALL.zoom);WALL.tiles.forEach(function(t){t.tile.classList.toggle('zoom',t.key===WALL.zoom)});
   var t=WALL.tiles.find(function(q){return q.key===(WALL.zoom||k)});requestAnimationFrame(function(){WALL.tiles.forEach(fitTerm);if(t)t.term.focus()})}
 document.addEventListener('dblclick',function(e){var h=e.target.closest&&e.target.closest('.whd');if(h&&!e.target.closest('button'))wallZoom(h.dataset.wfocus)});
+// Drag a tile by its bar onto another: dropped on its left half it goes before it, on its right half after.
+// Pointer events, not the browser's drag and drop: a small label follows the cursor instead of a picture of the whole tile.
+(function(){var d=null;function clear(){if(d&&d.mark)d.mark.classList.remove('dropl','dropr');if(d)d.mark=null}
+  function end(){if(!d)return;clear();if(d.t)d.t.tile.classList.remove('dragging');if(d.ghost)d.ghost.remove();document.body.classList.remove('wdragging');d=null}
+  document.addEventListener('pointerdown',function(e){var h=e.button===0&&e.target.closest&&e.target.closest('.whd');if(!h||e.target.closest('button'))return;
+    var t=WALL.tiles.find(function(q){return q.key===h.dataset.wfocus});if(t)d={t:null,from:t,x:e.clientX,y:e.clientY,id:e.pointerId}});
+  document.addEventListener('pointermove',function(e){if(!d||e.pointerId!==d.id)return;
+    if(!d.t){if(Math.abs(e.clientX-d.x)+Math.abs(e.clientY-d.y)<6)return;d.t=d.from;d.t.tile.classList.add('dragging');document.body.classList.add('wdragging');
+      d.ghost=document.createElement('div');d.ghost.className='wghost '+(d.t.st||'none');d.ghost.textContent=d.t.tile.querySelector('.whd b').textContent||d.t.session;document.body.appendChild(d.ghost)}
+    e.preventDefault();d.ghost.style.transform='translate('+(e.clientX+14)+'px,'+(e.clientY+10)+'px)';
+    var el=document.elementFromPoint(e.clientX,e.clientY),w=el&&el.closest&&el.closest('.wtile');clear();if(!w||w===d.t.tile)return;
+    var r=w.getBoundingClientRect();d.mark=w;w.classList.add(e.clientX<r.left+r.width/2?'dropl':'dropr')});
+  document.addEventListener('pointerup',function(e){if(!d||e.pointerId!==d.id)return;if(d.t&&d.mark){var k=d.t.key,after=d.mark.classList.contains('dropr'),
+    keys=WALL.tiles.map(function(t){return t.key}).filter(function(x){return x!==k}),to=keys.indexOf(d.mark.dataset.wk)+(after?1:0);end();wallMove(k,to);return}end()});
+  document.addEventListener('pointercancel',end);window.addEventListener('blur',end)})();
+function wallNudge(d){var t=WALL.tiles.find(function(q){return q.tile.contains(document.activeElement)});if(!t)return;wallMove(t.key,WALL.tiles.indexOf(t)+d)}
 function dropTile(t){if(WALL.zoom===t.key)wallZoom('');t.closed=true;clearTimeout(t.rt);try{t.ws&&t.ws.close()}catch(e){}t.term.dispose();t.tile.remove();WALL.tiles=WALL.tiles.filter(function(x){return x!==t})}
 // rows of tiles that fill the grid; the row count that gives every tile the most room (a terminal reads best wider than tall)
 function layoutWall(force){var g=$('wallgrid');if(!g)return;var n=WALL.tiles.length,W=g.clientWidth,H=g.clientHeight;if(!n||!W||!H)return;
