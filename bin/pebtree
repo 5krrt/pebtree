@@ -3238,7 +3238,9 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 /* a tile: a bezel lit by its state, with a soft bloom; the header is a tmux-style status line in inverse video */
 .wtile{--c:#5a4320;--gl:rgba(255,160,40,.10);position:relative;flex:1;min-width:0;display:flex;flex-direction:column;background:#100b04;border:1px solid var(--c);border-radius:4px;overflow:hidden;box-shadow:0 0 22px -6px var(--gl),inset 0 0 30px rgba(0,0,0,.55);transition:background-color .4s,border-color .4s,box-shadow .4s}
 .wtile.focus{outline:2px solid #FFE7C2;outline-offset:1px}
-/* stale: nothing in it for 10 minutes. Dimmed back, not hidden; hover or click it and it lights up again */
+/* waiting on you for 10 minutes (its turn is done): a slow green breath, so it is not forgotten */
+.wtile.nudge::after{box-shadow:inset 0 0 0 2px var(--ok0),inset 0 0 42px rgba(155,224,107,.32);animation:wglow 4s ease-in-out infinite;will-change:opacity}
+/* stale: a plain terminal (no agent) with nothing in it for 10 minutes. Dimmed back, not hidden; hover or click it and it lights up again */
 .wtile.stale{opacity:.45;filter:saturate(.6) brightness(.85);box-shadow:inset 0 0 30px rgba(0,0,0,.55);transition:opacity .6s,filter .6s}
 .wtile.stale:hover,.wtile.stale.focus{opacity:1;filter:none}
 .whd{display:flex;align-items:center;gap:8px;padding:0 3px 0 0;font:400 11.5px/1 var(--wf);flex:none;height:22px;background:#2a1f0e;color:#e9cf9f;cursor:pointer;white-space:nowrap;position:relative;overflow:hidden;transition:background-color .4s,color .4s}
@@ -3275,7 +3277,7 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wallalarm button:hover,.wallalarm button:focus-visible{background:#fff!important;outline:2px solid #FFE9E9;outline-offset:1px}
 nav .count.alarm{background:#FF5C5C!important;color:#120d02!important}
 @keyframes wspin{0%{content:'⠋'}10%{content:'⠙'}20%{content:'⠹'}30%{content:'⠸'}40%{content:'⠼'}50%{content:'⠴'}60%{content:'⠦'}70%{content:'⠧'}80%{content:'⠇'}90%{content:'⠏'}}
-@media (prefers-reduced-motion:reduce){.wallalarm,.wallbar .wchip.perm,.wtile.perm::after{animation:none}.wtile.perm::after{opacity:1}.wallbar .wcur,.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wtile.nudge::after{animation:none;opacity:.7}.wallalarm,.wallbar .wchip.perm,.wtile.perm::after{animation:none}.wtile.perm::after{opacity:1}.wallbar .wcur,.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
 /* crowded (10+ tiles): slimmer status lines so the terminals keep the room */
 .wallgrid.dense .whd{height:19px;font-size:10.5px;gap:6px}.wallgrid.dense .whd b{font-size:11.5px}.wallgrid.dense .whd .wix{min-width:22px}.wallgrid.dense .whd button{width:17px;height:16px;font-size:11px}
 .wallgrid.dense .wbody .xt{inset:2px 3px 2px 5px}
@@ -4683,7 +4685,7 @@ if(window.ResizeObserver)new ResizeObserver(function(){var t=curTerm();if(t&&vie
 // Each tile is its own tmux client (as a Terminals tab is), so typing in one goes straight to that session.
 var WALL={tiles:[],font:+(lsGet('pebtree-wall-font')||11),sig:'',nth:{}};
 var WALL_ST={perm:{bg:'#360909',dot:'#FF5C5C',lb:'PERMISSION',ic:'⚠'},ask:{bg:'#331003',dot:'#FF6A1A',lb:'ASKING',ic:'?'},work:{bg:'#2b1d00',dot:'#FFB000',lb:'WORKING',ic:''},done:{bg:'#0f2210',dot:'#9BE06B',lb:'DONE',ic:'✓'},none:{bg:'#100b04',dot:'',lb:'',ic:''}};
-var WALL_STALE=600000; // a tile nothing has happened in for 10 minutes dims (working and asking ones never do)
+var WALL_STALE=600000; // after 10 minutes with nothing happening: a finished agent waiting on you pulses slowly, a plain terminal dims
 var WALL_THEME={foreground:'#FFDDA8',cursor:'#FFB347',cursorAccent:'#100b04',selectionBackground:'rgba(255,179,71,.3)'};
 function wallAll(){var out=[];(S.hosts||[]).forEach(function(h){(h.terms||[]).forEach(function(q){out.push({key:h.id+'/'+q.session,host:h.id,session:q.session,q:q,h:h})})});return out}
 function wallAgent(a){var x=termSess(a.host,a.session);return x&&x.claudeState!=='none'?'Claude':a.q&&a.q.agent==='codex'?'Codex':''}
@@ -4733,12 +4735,13 @@ function paintWall(all){var n={perm:0,ask:0,work:0,done:0},alarm=[];
   WALL.tiles.forEach(function(t,ix){var no=(ix<9?'0':'')+(ix+1),wx=t.tile.querySelector('.wix');if(wx.textContent!==no)wx.textContent=no;var a=all.find(function(q){return q.key===t.key})||{key:t.key,host:t.host,session:t.session,q:null},st=wallState(a),c=WALL_ST[st],x=termSess(a.host,a.session);if(n[st]!=null)n[st]++;
     if(st!==t.st){t.st=st;t.tile.className='wtile '+st+(t.tile.contains(document.activeElement)?' focus':'');t.term.options.theme=Object.assign({},TERM_THEME,WALL_THEME,{background:c.bg})}
     var q=a.q||{},hl=a.h&&!a.h.local?' · '+a.h.label:'',tt=cleanT(q.title),lb=x?termTopic(x)||treeName(x.tree):tt&&!/^[\w-]+(\.[\w-]+)+$/.test(tt)?tt:a.session,
-      last=Math.max(t.typed||0,x?x.lastActive||0:q.output||q.activity||0),stale=st!=='work'&&st!=='ask'&&st!=='perm'&&!!last&&Date.now()-last>WALL_STALE,
-      sub=(x?treeName(x.tree).replace(hl,''):String(q.cwd||'').split('/').pop()||a.session)+hl+(stale?' · idle '+ago(last).replace(' ago',''):''),
+      last=Math.max(t.typed||0,x?x.lastActive||0:q.output||q.activity||0),old=!!last&&Date.now()-last>WALL_STALE,stale=old&&st==='none',nudge=old&&st==='done',
+      sub=(x?treeName(x.tree).replace(hl,''):String(q.cwd||'').split('/').pop()||a.session)+hl+(stale?' · idle '+ago(last).replace(' ago',''):nudge?' · waiting '+ago(last).replace(' ago',''):''),
       what=st==='perm'&&x&&x.menu?wallWhat(x.menu):'',
       tip=(st==='ask'||st==='perm')&&x&&x.menu?x.menu.title+(x.menu.context?'\n\n'+x.menu.context.slice(0,600):''):'',hd=t.tile.querySelector('.whd');if(what)sub=what+' · '+sub;if(st==='perm')alarm.push({t:t,lb:lb,what:what});var h=c.lb+'\u0001'+lb+'\u0001'+sub+'\u0001'+tip;
     var sl=q.statusLines==null?1:q.statusLines,top=!!q.statusTop;if(a.q&&(sl!==t.sl||top!==t.st0)){t.sl=sl;t.st0=top;fitTerm(t)}
     if(t.tile.classList.contains('stale')!==stale)t.tile.classList.toggle('stale',stale);
+    if(t.tile.classList.contains('nudge')!==nudge)t.tile.classList.toggle('nudge',nudge);
     if(hd._h!==h){hd._h=h;var ws=hd.querySelector('.wst');ws.innerHTML=c.lb?'<span class="wic">'+c.ic+'</span>':'';ws.title=c.lb.toLowerCase();ws.setAttribute('aria-label',c.lb.toLowerCase());hd.querySelector('b').textContent=lb;hd.querySelector('.wsub').textContent=sub;hd.title=tip||lb}});
   var el=$('c-wall'),need=n.perm+n.ask;if(el){el.textContent=need?String(need):'';el.classList.toggle('turn',!!need);el.classList.toggle('alarm',!!n.perm);el.dataset.tip=n.perm?n.perm+' waiting on your permission':need?need+' on the wall asking you something':''}
   if(view!=='wall')return;
