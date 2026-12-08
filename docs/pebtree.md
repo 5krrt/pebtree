@@ -14,6 +14,9 @@ This document is the contract for running it anywhere: what it needs, how to set
   Move a card between sections by dragging it onto one, with its Move menu, or from the `/` bar; a card you place stays there until its session says something new, and a question or permission prompt always comes back to Your turn.
 - **Detail view:** the session's conversation (Claude's in-between messages included), a reply box with `/` skill autocomplete, and a side panel.
   The side panel shows git and PRs with their merge status, the session's subagents (click one to read its conversation), the tree's servers and simulators, memory, and actions.
+- **Wall:** the terminals you pick (every Claude and Codex session until you pick), tiled to fill the screen, each live and typeable.
+  A tile is green when its agent is done, yellow while it works, orange when Claude or Codex asks you something (Codex state is read off its screen).
+  Fullscreen with ⌘⇧F (Esc still reaches the terminal; hold Esc to leave), double-click a tile's bar or ⌘⇧↵ to zoom it to the whole wall, ⌘⇧[ ⌘⇧] to step through tiles.
 - **Resources:** Mac memory, swap and CPU over time, and memory by tree.
 - **Trees, Sessions, Processes, Cleanup:** every dev server with its real memory, idle and orphan cleanup, a cap on how many trees run at once, and Close tree (stop its processes, return the worktree, close its tab).
 - **Proof:** screenshots and test output that sessions send you with `pebtree proof`.
