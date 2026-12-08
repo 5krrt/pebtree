@@ -3242,11 +3242,11 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wtile.stale:hover,.wtile.stale.focus{opacity:1;filter:none}
 .whd{display:flex;align-items:center;gap:8px;padding:0 3px 0 0;font:400 11.5px/1 var(--wf);flex:none;height:22px;background:#2a1f0e;color:#e9cf9f;cursor:pointer;white-space:nowrap;position:relative;overflow:hidden;transition:background-color .4s,color .4s}
 .whd .wix{align-self:stretch;display:grid;place-items:center;min-width:26px;padding:0 5px;background:rgba(0,0,0,.18);font-weight:700}
-.whd .wst{font-weight:800;display:inline-flex;align-items:center;gap:5px;letter-spacing:.04em}
+.whd .wst{font-weight:800;display:inline-flex;align-items:center;margin-right:-2px}
 .whd .wst:empty{display:none}
 .whd .wic{display:inline-block;width:1ch;text-align:center}
 .wtile.work .whd .wic::before{content:'⠋';animation:wspin 1s steps(1) infinite}
-.whd b{font-weight:700;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.whd b{font-weight:800;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .whd .wsub{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;font-weight:400}
 .whd .wsub::before{content:'│ ';opacity:.6}
 .whd button{background:transparent!important;border:0!important;border-radius:2px!important;color:inherit!important;cursor:pointer;width:20px;height:18px;padding:0!important;font:700 12px/1 var(--wf);flex:none}.whd button:hover,.whd button:focus-visible{background:rgba(0,0,0,.25)!important;outline:0}
@@ -3276,7 +3276,7 @@ nav .count.alarm{background:#FF5C5C!important;color:#120d02!important}
 @keyframes wspin{0%{content:'⠋'}10%{content:'⠙'}20%{content:'⠹'}30%{content:'⠸'}40%{content:'⠼'}50%{content:'⠴'}60%{content:'⠦'}70%{content:'⠧'}80%{content:'⠇'}90%{content:'⠏'}}
 @media (prefers-reduced-motion:reduce){.wallalarm,.wallbar .wchip.perm,.wtile.perm::after{animation:none}.wtile.perm::after{opacity:1}.wallbar .wcur,.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
 /* crowded (10+ tiles): slimmer status lines so the terminals keep the room */
-.wallgrid.dense .whd{height:19px;font-size:10.5px;gap:6px}.wallgrid.dense .whd .wix{min-width:22px}.wallgrid.dense .whd button{width:17px;height:16px;font-size:11px}
+.wallgrid.dense .whd{height:19px;font-size:10.5px;gap:6px}.wallgrid.dense .whd b{font-size:11.5px}.wallgrid.dense .whd .wix{min-width:22px}.wallgrid.dense .whd button{width:17px;height:16px;font-size:11px}
 .wallgrid.dense .wbody .xt{inset:2px 3px 2px 5px}
 /* zoom: one tile takes the whole wall until you zoom back out */
 .wallgrid.zoomed .wrow:not(:has(.zoom)),.wallgrid.zoomed .wtile:not(.zoom){display:none}
@@ -4723,15 +4723,15 @@ function renderWall(){if(!WALL||!$('wallgrid')||!S||S.loading)return;var all=wal
     if(view==='wall')layoutWall()}
   paintWall(all)}
 function paintWall(all){var n={perm:0,ask:0,work:0,done:0},alarm=[];
-  WALL.tiles.forEach(function(t,ix){var no=(ix<9?'0':'')+(ix+1),wx=t.tile.querySelector('.wix');if(wx.textContent!==no)wx.textContent=no;var a=all.find(function(q){return q.key===t.key})||{key:t.key,host:t.host,session:t.session,q:null},st=wallState(a),c=WALL_ST[st],x=termSess(a.host,a.session),ag=wallAgent(a);if(n[st]!=null)n[st]++;
+  WALL.tiles.forEach(function(t,ix){var no=(ix<9?'0':'')+(ix+1),wx=t.tile.querySelector('.wix');if(wx.textContent!==no)wx.textContent=no;var a=all.find(function(q){return q.key===t.key})||{key:t.key,host:t.host,session:t.session,q:null},st=wallState(a),c=WALL_ST[st],x=termSess(a.host,a.session);if(n[st]!=null)n[st]++;
     if(st!==t.st){t.st=st;t.tile.className='wtile '+st+(t.tile.contains(document.activeElement)?' focus':'');t.term.options.theme=Object.assign({},TERM_THEME,WALL_THEME,{background:c.bg})}
-    var q=a.q||{},hl=a.h&&!a.h.local?' · '+a.h.label:'',tt=cleanT(q.title),lb=x?termTopic(x)||treeName(x.tree):a.session,
+    var q=a.q||{},hl=a.h&&!a.h.local?' · '+a.h.label:'',tt=cleanT(q.title),lb=x?termTopic(x)||treeName(x.tree):tt&&!/^[\w-]+(\.[\w-]+)+$/.test(tt)?tt:a.session,
       last=Math.max(t.typed||0,x?x.lastActive||0:q.output||q.activity||0),stale=st!=='work'&&st!=='ask'&&st!=='perm'&&!!last&&Date.now()-last>WALL_STALE,
-      sub=(ag?ag+' · ':q.cmd?q.cmd+' · ':'')+(!x&&tt&&!/^[\w-]+(\.[\w-]+)+$/.test(tt)?tt+' · ':'')+(x?treeName(x.tree).replace(hl,''):String(q.cwd||'').split('/').pop()||a.session)+hl+(last?' · '+(stale?'idle '+ago(last).replace(' ago',''):ago(last)):''),
+      sub=(x?treeName(x.tree).replace(hl,''):String(q.cwd||'').split('/').pop()||a.session)+hl+(stale?' · idle '+ago(last).replace(' ago',''):''),
       what=st==='perm'&&x&&x.menu?wallWhat(x.menu):'',
       tip=(st==='ask'||st==='perm')&&x&&x.menu?x.menu.title+(x.menu.context?'\n\n'+x.menu.context.slice(0,600):''):'',hd=t.tile.querySelector('.whd');if(what)sub=what+' · '+sub;if(st==='perm')alarm.push({t:t,lb:lb,what:what});var h=c.lb+'\u0001'+lb+'\u0001'+sub+'\u0001'+tip;
     if(t.tile.classList.contains('stale')!==stale)t.tile.classList.toggle('stale',stale);
-    if(hd._h!==h){hd._h=h;hd.querySelector('.wst').innerHTML=c.lb?'<span class="wic">'+c.ic+'</span>'+c.lb:'';hd.querySelector('b').textContent=lb;hd.querySelector('.wsub').textContent=sub;hd.title=tip||lb}});
+    if(hd._h!==h){hd._h=h;var ws=hd.querySelector('.wst');ws.innerHTML=c.lb?'<span class="wic">'+c.ic+'</span>':'';ws.title=c.lb.toLowerCase();ws.setAttribute('aria-label',c.lb.toLowerCase());hd.querySelector('b').textContent=lb;hd.querySelector('.wsub').textContent=sub;hd.title=tip||lb}});
   var el=$('c-wall'),need=n.perm+n.ask;if(el){el.textContent=need?String(need):'';el.classList.toggle('turn',!!need);el.classList.toggle('alarm',!!n.perm);el.dataset.tip=n.perm?n.perm+' waiting on your permission':need?need+' on the wall asking you something':''}
   if(view!=='wall')return;
   // red alert: a strip under the bar naming every session waiting on your permission, one click to it
