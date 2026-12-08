@@ -3219,9 +3219,7 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 /* the glass: static scanlines and a soft vignette over everything, so they cost nothing per frame and never catch a click */
 .wallwrap::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.13) 2px 3px),radial-gradient(130% 120% at 50% 50%,transparent 62%,rgba(0,0,0,.28) 100%)}
 .wallbar{display:flex;align-items:center;gap:6px;flex:none;font-size:12.5px;height:30px;color:var(--amb);text-shadow:0 0 6px rgba(255,160,40,.45)}
-.wallbar .wbrand{display:flex;align-items:center;gap:0;padding:0 8px 0 2px;font-weight:700;font-size:13px;white-space:nowrap}
-.wallbar .wbrand .wpr{color:var(--amd)}.wallbar .wbrand small{margin-left:10px;font-size:11.5px;font-weight:400;color:var(--amd);text-shadow:none}
-.wallbar .wcur{display:inline-block;width:.6em;height:1.05em;margin-left:3px;background:var(--amb);box-shadow:0 0 8px rgba(255,160,40,.7);vertical-align:-2px;animation:wcur 1.1s steps(1) infinite}
+.wallbar .wcount{padding:0 6px 0 2px;font-size:12px;color:#d9b47a;text-shadow:none;white-space:nowrap}
 .wallbar button{font:600 12px/1 var(--wf)!important;padding:6px 10px!important;border-radius:2px!important;background:transparent!important;color:var(--amb)!important;border:1px solid rgba(255,179,71,.55)!important;box-shadow:none!important;text-shadow:inherit;transition:background-color .12s,color .12s}
 .wallbar button:hover,.wallbar button:focus-visible{background:var(--amb)!important;color:var(--ink0)!important;text-shadow:none;outline:0}
 .wallbar button.primary{background:var(--amb)!important;color:var(--ink0)!important;text-shadow:none;box-shadow:0 0 14px rgba(255,160,40,.35)!important}
@@ -3271,7 +3269,6 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 /* phosphor: a faint warm halo on the terminal's text */
 .wbody{flex:1;position:relative;min-height:0;overflow:hidden}.wbody .xt{position:absolute;inset:4px 4px 3px 8px}
 .wbody .xterm-rows{text-shadow:0 0 5px rgba(255,170,70,.22)}
-@keyframes wcur{50%{opacity:0}}
 @keyframes wglow{50%{opacity:1}}
 @keyframes wbeat{50%{outline:1px solid #FF5C5C;outline-offset:-1px}}
 @keyframes walarm{50%{box-shadow:0 0 0 1px #FF5C5C,0 0 26px rgba(255,60,60,.55)}}
@@ -3283,7 +3280,7 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wallalarm button:hover,.wallalarm button:focus-visible{background:#fff!important;outline:2px solid #FFE9E9;outline-offset:1px}
 nav .count.alarm{background:#FF5C5C!important;color:#120d02!important}
 @keyframes wspin{0%{content:'⠋'}10%{content:'⠙'}20%{content:'⠹'}30%{content:'⠸'}40%{content:'⠼'}50%{content:'⠴'}60%{content:'⠦'}70%{content:'⠧'}80%{content:'⠇'}90%{content:'⠏'}}
-@media (prefers-reduced-motion:reduce){.wtile.nudge::after{animation:none;opacity:.7}.wallalarm,.wallbar .wchip.perm,.wtile.perm::after{animation:none}.wtile.perm::after{opacity:1}.wallbar .wcur,.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wtile.nudge::after{animation:none;opacity:.7}.wallalarm,.wallbar .wchip.perm,.wtile.perm::after{animation:none}.wtile.perm::after{opacity:1}.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
 /* crowded (10+ tiles): slimmer status lines so the terminals keep the room */
 .wallgrid.dense .whd{height:19px;font-size:10.5px;gap:6px}.wallgrid.dense .whd b{font-size:11.5px}.wallgrid.dense .whd .wix{min-width:22px}.wallgrid.dense .whd button{width:17px;height:16px;font-size:11px}
 .wallgrid.dense .wbody .xt{inset:2px 3px 2px 5px}
@@ -4781,7 +4778,7 @@ function paintWall(all){var n={perm:0,ask:0,work:0,done:0},alarm=[];
   $('wallalarm').hidden=!alarm.length;$('wallempty').hidden=WALL.tiles.length>0||!S.hosts;
   var p=wallPicked(),fs=!!document.fullscreenElement||!!WALL.pseudo,max=document.body.classList.contains('wallmax'),
     chip=function(k){return '<button class="wchip '+k+(n[k]?'':' zero')+'" data-wnext="'+k+'" data-tip="'+(n[k]?'Jump to the next one':'None right now')+'"><b>'+n[k]+'</b>'+WALL_ST[k].lb.toLowerCase()+'</button>'};
-  $H('wallbar').html='<span class="wbrand"><span class="wpr">pebtree:</span>~/wall<span class="wpr">$</span><span class="wcur"></span><small>'+WALL.tiles.length+' attached</small></span><button data-wpickopen="1" data-tip="Choose which terminals are on the wall">'+(p?'picked: '+WALL.tiles.length:'all agents')+' ▾</button>'+(n.perm?chip('perm'):'')+chip('ask')+chip('work')+chip('done')+'<span class="grow"></span>'+
+  $H('wallbar').html='<span class="wcount">'+WALL.tiles.length+' terminal'+(WALL.tiles.length===1?'':'s')+'</span><button data-wpickopen="1" data-tip="Choose which terminals are on the wall">'+(p?'picked: '+WALL.tiles.length:'all agents')+' ▾</button>'+(n.perm?chip('perm'):'')+chip('ask')+chip('work')+chip('done')+'<span class="grow"></span>'+
     '<button data-wfont="-1" data-tip="Smaller text">A−</button><button data-wfont="1" data-tip="Larger text">A+</button>'+(fs?'':'<button data-wmax="1" data-tip="'+(max?'Show the sidebar again':'Hide the sidebar')+'">'+(max?'sidebar':'hide sidebar')+'</button>')+
     '<button class="primary" data-wfs="1" data-tip="'+(fs?'Leave fullscreen · or hold Esc':'Fullscreen · ⌘⇧F. Esc still goes to the terminal; hold Esc to leave')+'">'+(fs?'exit fullscreen':'fullscreen')+'</button>'}
 // Fullscreen takes the whole screen for the wall. Esc stays the terminal's (Claude and Codex use it to interrupt):
