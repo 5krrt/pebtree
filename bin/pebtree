@@ -624,13 +624,28 @@ async function closeSession({ path: p, term, pane, session, tty, discard }) {
       '-e', 'if tty of s is ("/dev/" & item 1 of argv) then', '-e', 'close s', '-e', 'return "closed"', '-e', 'end if', '-e', 'end repeat', '-e', 'end repeat', '-e', 'end repeat', '-e', 'end tell', '-e', 'end run', tty]);
     closedTab = out.trim() === 'closed' || out.trim() === '';
   }
-  let returned = '';
+  let returned = '', kept = '';
   if (info.pool) {
     await sleep(1500); // the window's own hangup trap returns it first when it can
-    const r = await runOk('treehouse', ['return', p, '--force'], { cwd: p, timeout: 60000 });
-    returned = (r.out || r.err).trim().split('\n').slice(-1)[0] || '';
+    const r = await returnTree(p);
+    returned = r.msg;
+    if (!r.ok) kept = r.msg;
   }
-  return { ok: true, closedTab, branch: info.branch, ahead: info.ahead, returned };
+  return { ok: true, closedTab, branch: info.branch, ahead: info.ahead, returned, kept };
+}
+// `treehouse return --force`, run from outside the worktree (it ends every process inside it, a caller's shell too).
+// A git that crashed mid-write leaves index.lock behind, and every return after fails on it while the tree stays
+// leased: an old one (as git itself advises) is cleared and the return tried once more.
+async function returnTree(p) {
+  const common = (await runOk('git', ['-C', p, 'rev-parse', '--path-format=absolute', '--git-common-dir'])).out.trim();
+  const tr = () => runOk('treehouse', ['return', p, '--force'], { cwd: common ? path.dirname(common) : HOME, timeout: 60000 });
+  let r = await tr();
+  const m = !r.ok && (r.err || r.out).match(/Unable to create '([^']+\/index\.lock)': File exists/);
+  if (m) {
+    try { if (Date.now() - fs.statSync(m[1]).mtimeMs > 10 * 60000) { fs.unlinkSync(m[1]); r = await tr(); } } catch { /* gone already */ }
+  }
+  const lines = (r.ok ? r.out : r.err || r.out).split('\n').map((l) => l.trim()).filter((l) => l && !/new version of treehouse|treehouse update/.test(l));
+  return { ok: r.ok, msg: (r.ok ? lines.pop() : lines[0]) || '' };
 }
 
 // Files the dashboard copies into a remote tree (a drop, a pasted image) and images it shows from one.
@@ -4292,7 +4307,7 @@ function closeTreeDialog(tree){if($('convo').open)$('convo').close();
     var ok=$('discardOk');if(ok&&!blocked)ok.onchange=function(){$('dlgGo').disabled=!ok.checked};
     // The card goes at once and the close runs in the background; it comes back only if the close fails.
     $('dlgGo').onclick=function(){$('dlg').close();delete SENT[tree];CLOSING[tree]=Date.now();render();
-      act({op:'close-tree',tree:tree,discard:!!(ok&&ok.checked)}).then(function(r){if(!r.ok){delete CLOSING[tree];render()}toast(r.ok?treeName(tree)+' closed'+(r.closedTab?' and its tab':'')+'. Branch '+r.branch+' kept.':'Not closed: '+r.error);refresh()},function(){delete CLOSING[tree];render();toast('Not closed: dashboard unreachable')})};
+      act({op:'close-tree',tree:tree,discard:!!(ok&&ok.checked)}).then(function(r){if(!r.ok){delete CLOSING[tree];render()}toast(r.ok&&r.kept?treeName(tree)+' stopped, but it is still leased: '+r.kept:r.ok?treeName(tree)+' closed'+(r.closedTab?' and its tab':'')+'. Branch '+r.branch+' kept.':'Not closed: '+r.error);refresh()},function(){delete CLOSING[tree];render();toast('Not closed: dashboard unreachable')})};
   })}
 function newTaskDialog(){newSessionDialog()}
 function showKeys(){$('dlgBody').innerHTML='<div class="dlghead"><h3>Keyboard shortcuts</h3><button class="xbtn" id="dlgCancel" data-tip="Close · Esc"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="keys">'+SHORTCUTS.map(function(k){return '<span>'+k.keys.map(function(x){return '<span class="kbd">'+esc(x)+'</span>'}).join(' ')+'</span><span>'+esc(k.desc)+'</span>'}).join('')+'</div>';$('dlg').showModal();$('dlgCancel').blur();$('dlgCancel').onclick=function(){$('dlg').close()}}
