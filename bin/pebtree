@@ -1495,10 +1495,11 @@ function treeCmp(a, b) { const x = treeKey(a.tree), y = treeKey(b.tree); for (le
 
 function sessionOf(h, id, s, t, svcs, now) {
   const tr = s ? s.transcript : null, title = s ? s.title : '', slot = id.split(':')[2];
-  let claudeState = s ? claudeStateFromTitle(title) : 'none';
+  // What Claude Code itself records (busy / idle) comes first: its title can keep the idle ✳ through a whole turn.
+  // The title's spinner is the fallback for versions that record no status.
+  let claudeState = !s ? 'none' : s.status === 'busy' ? 'working' : s.status === 'idle' ? 'waiting' : claudeStateFromTitle(title);
   const lastActive = tr ? tr.lastActive : 0;
-  // no title Claude set (a plain ssh shell, a fresh pane): what Claude Code itself records it is doing
-  if (s && claudeState === 'unknown' && s.status) claudeState = s.status === 'busy' ? 'working' : 'waiting';
+  if (s && claudeState === 'unknown' && s.status) claudeState = 'waiting';
   if (s && claudeState === 'unknown') claudeState = now - lastActive < 60000 ? 'working' : 'idle';
   if (s && menus.has(id)) claudeState = 'waiting'; // an open question or prompt is waiting on you, whatever the title says
   const task = h.local && slow.board && /^\d+$/.test(slot) ? slow.board.tasks.find((k) => (String(k.tree).match(/\d+/) || [''])[0] === slot && !/merged|stopped|failed/.test(k.state)) : null;
@@ -3210,7 +3211,7 @@ body.collapsed nav .brand{flex-direction:column;gap:10px}body.collapsed nav .bra
 /* ---- wall: an amber phosphor terminal. Warm glow, scanlines and a vignette over the glass; status lines in inverse video.
    The state is the color (green done, yellow working, orange asking); every text pair here is at least 4.5:1. ---- */
 body.wallv main{max-width:none;padding:8px 10px;height:100vh;box-sizing:border-box;gap:8px}#v-wall.on{flex:1;min-height:0}
-body.wallv{--wf:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;--amb:#FFB347;--amd:#a87a3a;--ink0:#120d02;--ok0:#9BE06B;--wk0:#FFC233;--ak0:#FF7A33;--pm0:#FF5C5C}
+body.wallv{--wf:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;--amb:#FFB347;--amd:#a87a3a;--ink0:#120d02;--ok0:#9BE06B;--wk0:#FFB000;--ak0:#FF6A1A;--pm0:#FF5C5C}
 body.wallv.wallmax{grid-template-columns:1fr!important}body.wallv.wallmax nav{display:none}body.wallv.wallmax main{padding:6px}
 body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0b0803 60%,#060402 100%)}
 .wallwrap{display:flex;flex-direction:column;height:100%;min-height:360px;gap:8px;position:relative;font-family:var(--wf)}body.wallmax .wallwrap{gap:6px}
@@ -3227,7 +3228,7 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wallbar .wchip{display:inline-flex!important;align-items:center;gap:6px;border:0!important;padding:6px 8px!important;color:var(--k)!important;text-shadow:0 0 7px var(--kg)!important}
 .wchip::before{content:'[';color:var(--amd);text-shadow:none}.wchip::after{content:']';color:var(--amd);text-shadow:none}
 .wchip b{font-weight:800;font-size:13.5px}
-.wchip.ask{--k:var(--ak0);--kg:rgba(255,122,51,.55)}.wchip.work{--k:var(--wk0);--kg:rgba(255,194,51,.45)}.wchip.done{--k:var(--ok0);--kg:rgba(155,224,107,.45)}
+.wchip.ask{--k:var(--ak0);--kg:rgba(255,106,26,.55)}.wchip.work{--k:var(--wk0);--kg:rgba(255,176,0,.45)}.wchip.done{--k:var(--ok0);--kg:rgba(155,224,107,.45)}
 .wallbar .wchip:hover{background:color-mix(in srgb,var(--k) 14%,transparent)!important;color:var(--k)!important}
 .wchip.perm{--k:#FF6B6B;--kg:rgba(255,92,92,.6);animation:wbeat .9s ease-in-out infinite}
 .wchip.zero{--k:var(--amd);--kg:transparent}
@@ -3251,12 +3252,12 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .whd button{background:transparent!important;border:0!important;border-radius:2px!important;color:inherit!important;cursor:pointer;width:20px;height:18px;padding:0!important;font:700 12px/1 var(--wf);flex:none}.whd button:hover,.whd button:focus-visible{background:rgba(0,0,0,.25)!important;outline:0}
 .whd .wdot{width:7px;height:7px;flex:none;border-radius:50%;background:#FF5A4A;box-shadow:0 0 6px #FF5A4A}.whd .wdot.ok{display:none}
 .wtile.done{--c:var(--ok0);--gl:rgba(155,224,107,.38);background:#0f2210}.wtile.done .whd{background:var(--ok0);color:var(--ink0)}
-.wtile.work{--c:var(--wk0);--gl:rgba(255,194,51,.38);background:#2a1e00}.wtile.work .whd{background:var(--wk0);color:var(--ink0)}
+.wtile.work{--c:var(--wk0);--gl:rgba(255,176,0,.4);background:#2b1d00}.wtile.work .whd{background:var(--wk0);color:var(--ink0)}
 .wtile.perm{--c:var(--pm0);--gl:rgba(255,92,92,.6);background:#360909}.wtile.perm .whd{background:var(--pm0);color:var(--ink0)}
 .wtile.perm::after{box-shadow:inset 0 0 0 3px var(--pm0),inset 0 0 44px rgba(255,60,60,.45);animation:wglow .9s ease-in-out infinite;will-change:opacity}
-.wtile.ask{--c:var(--ak0);--gl:rgba(255,122,51,.55);background:#311104}.wtile.ask .whd{background:var(--ak0);color:var(--ink0)}
+.wtile.ask{--c:var(--ak0);--gl:rgba(255,106,26,.55);background:#331003}.wtile.ask .whd{background:var(--ak0);color:var(--ink0)}
 /* asking: the bloom breathes (opacity only, so twenty tiles stay cheap); the text itself never blinks */
-.wtile::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;border-radius:4px;box-shadow:inset 0 0 0 2px var(--ak0),inset 0 0 36px rgba(255,122,51,.35)}
+.wtile::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;border-radius:4px;box-shadow:inset 0 0 0 2px var(--ak0),inset 0 0 36px rgba(255,106,26,.35)}
 .wtile.ask::after{animation:wglow 1.6s ease-in-out infinite;will-change:opacity}
 /* phosphor: a faint warm halo on the terminal's text */
 .wbody{flex:1;position:relative;min-height:0}.wbody .xt{position:absolute;inset:4px 4px 3px 8px}
@@ -4680,7 +4681,7 @@ if(window.ResizeObserver)new ResizeObserver(function(){var t=curTerm();if(t&&vie
 // green: done (its turn ended, nothing asked) · yellow: working · orange: a question or permission prompt waiting on you.
 // Each tile is its own tmux client (as a Terminals tab is), so typing in one goes straight to that session.
 var WALL={tiles:[],font:+(lsGet('pebtree-wall-font')||11),sig:'',nth:{}};
-var WALL_ST={perm:{bg:'#360909',dot:'#FF5C5C',lb:'PERMISSION',ic:'⚠'},ask:{bg:'#311104',dot:'#FF7A33',lb:'ASKING',ic:'?'},work:{bg:'#2a1e00',dot:'#FFC233',lb:'WORKING',ic:''},done:{bg:'#0f2210',dot:'#9BE06B',lb:'DONE',ic:'✓'},none:{bg:'#100b04',dot:'',lb:'',ic:''}};
+var WALL_ST={perm:{bg:'#360909',dot:'#FF5C5C',lb:'PERMISSION',ic:'⚠'},ask:{bg:'#331003',dot:'#FF6A1A',lb:'ASKING',ic:'?'},work:{bg:'#2b1d00',dot:'#FFB000',lb:'WORKING',ic:''},done:{bg:'#0f2210',dot:'#9BE06B',lb:'DONE',ic:'✓'},none:{bg:'#100b04',dot:'',lb:'',ic:''}};
 var WALL_STALE=600000; // a tile nothing has happened in for 10 minutes dims (working and asking ones never do)
 var WALL_THEME={foreground:'#FFDDA8',cursor:'#FFB347',cursorAccent:'#100b04',selectionBackground:'rgba(255,179,71,.3)'};
 function wallAll(){var out=[];(S.hosts||[]).forEach(function(h){(h.terms||[]).forEach(function(q){out.push({key:h.id+'/'+q.session,host:h.id,session:q.session,q:q,h:h})})});return out}
