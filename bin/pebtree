@@ -371,7 +371,7 @@ function runOk(cmd, args, opts = {}) {
 }
 const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
-const TMUX_F = ['pane_id', 'pane_tty', 'pane_pid', 'session_name', 'window_index', 'session_attached', 'session_activity', 'pane_current_command', 'pane_current_path', 'pane_title', 'session_windows', 'window_active', 'pane_active', 'window_activity'];
+const TMUX_F = ['pane_id', 'pane_tty', 'pane_pid', 'session_name', 'window_index', 'session_attached', 'session_activity', 'pane_current_command', 'pane_current_path', 'pane_title', 'session_windows', 'window_active', 'pane_active', 'window_activity', 'status', 'status-position'];
 async function readTmuxPanes() {
   const r = await runOk('tmux', ['list-panes', '-a', '-F', TMUX_F.map((f) => `#{${f}}`).join('\t')], { timeout: 5000 });
   if (!r.ok) return []; // no tmux server running
@@ -379,7 +379,7 @@ async function readTmuxPanes() {
   for (const line of r.out.split('\n')) {
     const v = line.split('\t');
     if (v.length < TMUX_F.length) continue;
-    panes.push({ pane: v[0], tty: v[1].replace('/dev/', ''), pid: +v[2], session: v[3], window: +v[4], attached: +v[5], activity: +v[6] * 1000, cmd: v[7], cwd: v[8], title: v[9], windows: +v[10], active: v[11] === '1' && v[12] === '1', output: +v[13] * 1000 || 0 });
+    panes.push({ pane: v[0], tty: v[1].replace('/dev/', ''), pid: +v[2], session: v[3], window: +v[4], attached: +v[5], activity: +v[6] * 1000, cmd: v[7], cwd: v[8], title: v[9], windows: +v[10], active: v[11] === '1' && v[12] === '1', output: +v[13] * 1000 || 0, statusLines: v[14] === 'off' ? 0 : v[14] === 'on' ? 1 : +v[14] || 0, statusTop: v[15] === 'top' });
   }
   return panes;
 }
@@ -390,6 +390,7 @@ function tmuxSessions(panes, claudePanes) {
   for (const p of panes) {
     let s = by.get(p.session);
     if (!s) by.set(p.session, (s = { session: p.session, windows: p.windows, attached: p.attached, activity: p.activity, output: 0, claude: 0, cmd: p.cmd, cwd: p.cwd, title: p.title }));
+    s.statusLines = p.statusLines; s.statusTop = p.statusTop; // the session's status bar, so a Wall tile can keep it out of view
     s.output = Math.max(s.output, p.output); // the last thing printed in any of its windows (session_activity only moves on keys and attaches)
     if (claudePanes.get(p.pane) === p.session) s.claude++;
     if (p.active) Object.assign(s, { cmd: p.cmd, cwd: p.cwd, title: p.title });
@@ -3260,7 +3261,7 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wtile::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;border-radius:4px;box-shadow:inset 0 0 0 2px var(--ak0),inset 0 0 36px rgba(255,106,26,.35)}
 .wtile.ask::after{animation:wglow 1.6s ease-in-out infinite;will-change:opacity}
 /* phosphor: a faint warm halo on the terminal's text */
-.wbody{flex:1;position:relative;min-height:0}.wbody .xt{position:absolute;inset:4px 4px 3px 8px}
+.wbody{flex:1;position:relative;min-height:0;overflow:hidden}.wbody .xt{position:absolute;inset:4px 4px 3px 8px}
 .wbody .xterm-rows{text-shadow:0 0 5px rgba(255,170,70,.22)}
 @keyframes wcur{50%{opacity:0}}
 @keyframes wglow{50%{opacity:1}}
@@ -4626,7 +4627,7 @@ function termUrls(term,y){var b=term.buffer.active,cols=term.cols,UC=/[\w\-.~:\/
   while((m=re.exec(text))){var u=trimUrl(m[0]),s=at[m.index],e=at[m.index+u.length-1];if(e.y<y||s.y>y)continue;
     out.push({range:{start:s,end:e},text:u,activate:function(ev,t){window.open(t,'_blank','noopener,noreferrer')}})}
   return out}
-function fitTerm(t){try{t.fit.fit()}catch(e){}}
+function fitTerm(t){if(t.preFit)t.preFit();try{t.fit.fit()}catch(e){}}
 function connectTerm(t){fitTerm(t);clearTimeout(t.rt);var exit=null;
   var ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/term?t='+TOKEN+'&host='+encodeURIComponent(t.host)+'&session='+encodeURIComponent(t.session)+'&cols='+t.term.cols+'&rows='+t.term.rows);
   ws.binaryType='arraybuffer';t.ws=ws;
@@ -4696,6 +4697,12 @@ function wallTile(a){var el=document.createElement('div');el.className='wtile';e
   el.innerHTML='<div class="whd" data-wfocus="'+esc(a.key)+'"><span class="wix"></span><span class="wdot"></span><span class="wst"></span><b></b><span class="wsub"></span><button data-wzoom="'+esc(a.key)+'" data-tip="Zoom this one to the whole wall · double-click the bar · ⌘⇧↵">⤢</button><button data-wopen="'+esc(a.key)+'" data-tip="Open in Terminals">↗</button><button data-wdrop="'+esc(a.key)+'" data-tip="Take off the wall · the session keeps running">×</button></div><div class="wbody"></div>';
   var t=newTerm(a.host,a.session,a.session,{parent:el.querySelector('.wbody'),fontSize:WALL.font,scrollback:1500,theme:WALL_THEME,bg:WALL_ST.none.bg});t.tile=el;t.st='';
   // you typing or pasting here (not onData: that also carries xterm's answers to tmux's queries on attach)
+  // tmux's status bar is left out of a tile: the terminal is made that many rows taller than the tile shows, and
+  // tmux draws the bar in the rows that fall outside it. The session itself, and every other view of it, keeps its bar.
+  // Whole rows are placed so the bar's first row starts exactly at the tile's edge; spare pixels go to the other side.
+  t.sl=0;t.st0=false;t.preFit=function(){var d=t.term._core&&t.term._core._renderService&&t.term._core._renderService.dimensions,h=d&&d.css&&d.css.cell?d.css.cell.height:0,st=t.el.style,H=t.el.parentNode.clientHeight;
+    if(!t.sl||!h||!H){st.top=st.height=st.bottom='';return}
+    var vis=Math.max(1,Math.floor((H-3)/h));st.bottom='auto';st.height=((vis+t.sl)*h+.5)+'px';st.top=(t.st0?-t.sl*h:H-vis*h)+'px'};
   t.term.onKey(function(){t.typed=Date.now()});el.addEventListener('paste',function(){t.typed=Date.now()},true);
   t.onlive=function(){var d=el.querySelector('.wdot');d.className='wdot'+(t.alive?' ok':'');d.title=t.alive?'':'Not connected · reattaching'};
   el.addEventListener('focusin',function(){el.classList.add('focus')});el.addEventListener('focusout',function(){el.classList.remove('focus')});
@@ -4730,6 +4737,7 @@ function paintWall(all){var n={perm:0,ask:0,work:0,done:0},alarm=[];
       sub=(x?treeName(x.tree).replace(hl,''):String(q.cwd||'').split('/').pop()||a.session)+hl+(stale?' · idle '+ago(last).replace(' ago',''):''),
       what=st==='perm'&&x&&x.menu?wallWhat(x.menu):'',
       tip=(st==='ask'||st==='perm')&&x&&x.menu?x.menu.title+(x.menu.context?'\n\n'+x.menu.context.slice(0,600):''):'',hd=t.tile.querySelector('.whd');if(what)sub=what+' · '+sub;if(st==='perm')alarm.push({t:t,lb:lb,what:what});var h=c.lb+'\u0001'+lb+'\u0001'+sub+'\u0001'+tip;
+    var sl=q.statusLines==null?1:q.statusLines,top=!!q.statusTop;if(a.q&&(sl!==t.sl||top!==t.st0)){t.sl=sl;t.st0=top;fitTerm(t)}
     if(t.tile.classList.contains('stale')!==stale)t.tile.classList.toggle('stale',stale);
     if(hd._h!==h){hd._h=h;var ws=hd.querySelector('.wst');ws.innerHTML=c.lb?'<span class="wic">'+c.ic+'</span>':'';ws.title=c.lb.toLowerCase();ws.setAttribute('aria-label',c.lb.toLowerCase());hd.querySelector('b').textContent=lb;hd.querySelector('.wsub').textContent=sub;hd.title=tip||lb}});
   var el=$('c-wall'),need=n.perm+n.ask;if(el){el.textContent=need?String(need):'';el.classList.toggle('turn',!!need);el.classList.toggle('alarm',!!n.perm);el.dataset.tip=n.perm?n.perm+' waiting on your permission':need?need+' on the wall asking you something':''}
