@@ -15,7 +15,7 @@ This document is the contract for running it anywhere: what it needs, how to set
 - **Detail view:** the session's conversation (Claude's in-between messages included), a reply box with `/` skill autocomplete, and a side panel.
   The side panel shows git and PRs with their merge status, the session's subagents (click one to read its conversation), the tree's servers and simulators, memory, and actions.
 - **Wall:** the terminals you pick (every Claude and Codex session until you pick), tiled to fill the screen, each live and typeable.
-  A tile is green when its agent is done, yellow while it works, orange when Claude or Codex asks you something (Codex state is read off its screen).
+  A tile is green when its agent is done, yellow while it works, orange when Claude or Codex asks you something, red (with an alert strip naming the session and its command) when one needs your permission (Codex state is read off its screen).
   A tile nothing has happened in for 10 minutes dims (working and asking ones never do); hover or click it to light it up.
   Fullscreen with ⌘⇧F (Esc still reaches the terminal; hold Esc to leave), double-click a tile's bar or ⌘⇧↵ to zoom it to the whole wall, ⌘⇧[ ⌘⇧] to step through tiles.
 - **Resources:** Mac memory, swap and CPU over time, and memory by tree.

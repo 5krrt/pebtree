@@ -404,11 +404,12 @@ function isCodexTui(args) {
   const t = String(args || '').split(/\s+/), i = /(^|\/)(node|bun)$/.test(t[0]) ? 1 : 0;
   return /(^|\/)codex(\.js)?$/.test(t[i] || '') && !CODEX_NOT_TUI.test(t[i + 1] || '');
 }
-// What a Codex pane is doing, from its screen: an approval or a question waiting on you, a turn running, or done.
-const CODEX_RANK = { done: 1, work: 2, ask: 3 };
+// What a Codex pane is doing, from its screen: an approval (perm) or a question (ask) waiting on you, a turn running, or done.
+const CODEX_RANK = { done: 1, work: 2, ask: 3, perm: 4 };
 function codexState(screen) {
   const tail = String(screen || '').split('\n').filter((l) => l.trim()).slice(-30).join('\n');
-  if (/Would you like to (run|make|grant|send|apply|allow)\b|Do you want to approve|needs your approval|Yes, (proceed|just this once)|Type your answer|Answer required fields|Select an option|Press enter to confirm/i.test(tail)) return 'ask';
+  if (/Would you like to (run|make|grant|send|apply|allow)\b|Do you want to approve|needs your approval|Yes, (proceed|just this once)/i.test(tail)) return 'perm';
+  if (/Type your answer|Answer required fields|Select an option|Press enter to confirm/i.test(tail)) return 'ask';
   if (/\b(esc|ctrl\s*\+?\s*c) to interrupt\b/i.test(tail)) return 'work';
   return 'done';
 }
@@ -3209,7 +3210,7 @@ body.collapsed nav .brand{flex-direction:column;gap:10px}body.collapsed nav .bra
 /* ---- wall: an amber phosphor terminal. Warm glow, scanlines and a vignette over the glass; status lines in inverse video.
    The state is the color (green done, yellow working, orange asking); every text pair here is at least 4.5:1. ---- */
 body.wallv main{max-width:none;padding:8px 10px;height:100vh;box-sizing:border-box;gap:8px}#v-wall.on{flex:1;min-height:0}
-body.wallv{--wf:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;--amb:#FFB347;--amd:#a87a3a;--ink0:#120d02;--ok0:#9BE06B;--wk0:#FFC233;--ak0:#FF7A33}
+body.wallv{--wf:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;--amb:#FFB347;--amd:#a87a3a;--ink0:#120d02;--ok0:#9BE06B;--wk0:#FFC233;--ak0:#FF7A33;--pm0:#FF5C5C}
 body.wallv.wallmax{grid-template-columns:1fr!important}body.wallv.wallmax nav{display:none}body.wallv.wallmax main{padding:6px}
 body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0b0803 60%,#060402 100%)}
 .wallwrap{display:flex;flex-direction:column;height:100%;min-height:360px;gap:8px;position:relative;font-family:var(--wf)}body.wallmax .wallwrap{gap:6px}
@@ -3228,6 +3229,7 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wchip b{font-weight:800;font-size:13.5px}
 .wchip.ask{--k:var(--ak0);--kg:rgba(255,122,51,.55)}.wchip.work{--k:var(--wk0);--kg:rgba(255,194,51,.45)}.wchip.done{--k:var(--ok0);--kg:rgba(155,224,107,.45)}
 .wallbar .wchip:hover{background:color-mix(in srgb,var(--k) 14%,transparent)!important;color:var(--k)!important}
+.wchip.perm{--k:#FF6B6B;--kg:rgba(255,92,92,.6);animation:wbeat .9s ease-in-out infinite}
 .wchip.zero{--k:var(--amd);--kg:transparent}
 .wallgrid{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}body.wallmax .wallgrid{gap:6px}
 .wrow{flex:1;min-height:0;display:flex;gap:8px}body.wallmax .wrow{gap:6px}
@@ -3250,6 +3252,8 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .whd .wdot{width:7px;height:7px;flex:none;border-radius:50%;background:#FF5A4A;box-shadow:0 0 6px #FF5A4A}.whd .wdot.ok{display:none}
 .wtile.done{--c:var(--ok0);--gl:rgba(155,224,107,.38);background:#0f2210}.wtile.done .whd{background:var(--ok0);color:var(--ink0)}
 .wtile.work{--c:var(--wk0);--gl:rgba(255,194,51,.38);background:#2a1e00}.wtile.work .whd{background:var(--wk0);color:var(--ink0)}
+.wtile.perm{--c:var(--pm0);--gl:rgba(255,92,92,.6);background:#360909}.wtile.perm .whd{background:var(--pm0);color:var(--ink0)}
+.wtile.perm::after{box-shadow:inset 0 0 0 3px var(--pm0),inset 0 0 44px rgba(255,60,60,.45);animation:wglow .9s ease-in-out infinite;will-change:opacity}
 .wtile.ask{--c:var(--ak0);--gl:rgba(255,122,51,.55);background:#311104}.wtile.ask .whd{background:var(--ak0);color:var(--ink0)}
 /* asking: the bloom breathes (opacity only, so twenty tiles stay cheap); the text itself never blinks */
 .wtile::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;border-radius:4px;box-shadow:inset 0 0 0 2px var(--ak0),inset 0 0 36px rgba(255,122,51,.35)}
@@ -3259,8 +3263,17 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wbody .xterm-rows{text-shadow:0 0 5px rgba(255,170,70,.22)}
 @keyframes wcur{50%{opacity:0}}
 @keyframes wglow{50%{opacity:1}}
+@keyframes wbeat{50%{outline:1px solid #FF5C5C;outline-offset:-1px}}
+@keyframes walarm{50%{box-shadow:0 0 0 1px #FF5C5C,0 0 26px rgba(255,60,60,.55)}}
+.wallalarm[hidden]{display:none}
+.wallalarm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;padding:6px 8px;background:#7a0d12;border:1px solid #FF5C5C;border-radius:3px;color:#FFE9E9;font:600 12px/1.2 var(--wf);box-shadow:0 0 18px rgba(255,60,60,.35);animation:walarm 1.2s ease-in-out infinite}
+.wallalarm .wamark{font-weight:800;letter-spacing:.06em;padding-right:4px}
+.wallalarm button{display:inline-flex;align-items:center;gap:8px;max-width:420px;font:600 12px/1 var(--wf)!important;padding:5px 9px!important;border-radius:2px!important;background:#FFE9E9!important;color:#5a070b!important;border:0!important;cursor:pointer}
+.wallalarm button b{white-space:nowrap;flex:none;max-width:200px;overflow:hidden;text-overflow:ellipsis}.wallalarm button span{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.wallalarm button:hover,.wallalarm button:focus-visible{background:#fff!important;outline:2px solid #FFE9E9;outline-offset:1px}
+nav .count.alarm{background:#FF5C5C!important;color:#120d02!important}
 @keyframes wspin{0%{content:'⠋'}10%{content:'⠙'}20%{content:'⠹'}30%{content:'⠸'}40%{content:'⠼'}50%{content:'⠴'}60%{content:'⠦'}70%{content:'⠧'}80%{content:'⠇'}90%{content:'⠏'}}
-@media (prefers-reduced-motion:reduce){.wallbar .wcur,.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wallalarm,.wallbar .wchip.perm,.wtile.perm::after{animation:none}.wtile.perm::after{opacity:1}.wallbar .wcur,.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
 /* crowded (10+ tiles): slimmer status lines so the terminals keep the room */
 .wallgrid.dense .whd{height:19px;font-size:10.5px;gap:6px}.wallgrid.dense .whd .wix{min-width:22px}.wallgrid.dense .whd button{width:17px;height:16px;font-size:11px}
 .wallgrid.dense .wbody .xt{inset:2px 3px 2px 5px}
@@ -3298,7 +3311,7 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
     <span id="alerthome" hidden></span><div id="alert"></div>
     <section class="view" id="v-overview"><div class="cols2 panes"><div class="col feedcol"><div id="yourturn"></div></div><div class="col dashcol"><div class="tiles" id="tiles"></div><div class="panel"><div class="ptitle"><b>TreeMemory</b><span class="v" id="ov-mem-v"></span><div class="seg mini memMode"><button data-memmode="chart" title="Memory each tree used over the chart history period">Over time</button><button data-memmode="bars" title="Memory each tree is using right now">Right now</button></div></div><div class="chartrow" id="ov-mem-chartrow"><div class="chart" id="ch-ov-mem"></div><div class="vlegend" id="ov-mem-legend"></div></div><div class="hbars" id="ov-mem-bars"></div></div><div class="panel"><div class="ptitle"><b>Swap and compressed memory</b><span class="info" tabindex="0">i<span class="infotip">When the Mac needs more than its RAM, macOS first squeezes idle memory into a compressed form (compressed), then writes it out to disk (swap). A little is normal. Swap that just sits on disk costs nothing; the lag you feel comes when the Mac keeps reading it back, so the Swap tile and the warning watch that rate rather than the amount. Closing whatever holds the most memory is the quickest way to bring it down.</span></span></div><div class="chart" id="ch-ov-swapcpu"></div></div><div class="panel"><div class="ptitle"><b>Trees</b><span class="v muted">sorted by tree</span></div><div id="ov-trees"></div></div></div></div></section>
     <section class="view" id="v-terms"><div class="termwrap"><div class="panel termside" id="termside"></div><div class="panel termmain"><div class="termtabs" id="termtabs"></div><div class="termhost" id="termhost"><div class="termempty" id="termempty">Pick a session on the left, or start a new one.<br><span class="small">Closing a tab here only detaches; the session keeps running in tmux, on its host.</span></div></div></div></div></section>
-    <section class="view" id="v-wall"><div class="wallwrap"><div class="wallbar" id="wallbar"></div><div class="wallgrid" id="wallgrid"></div><div class="wallempty" id="wallempty" hidden><b>$ wall: nothing attached</b><span>No Claude or Codex sessions are running, or you have not picked any.</span><button class="primary" data-wpickopen="1">Pick terminals</button></div></div></section>
+    <section class="view" id="v-wall"><div class="wallwrap"><div class="wallbar" id="wallbar"></div><div class="wallalarm" id="wallalarm" role="alert" hidden></div><div class="wallgrid" id="wallgrid"></div><div class="wallempty" id="wallempty" hidden><b>$ wall: nothing attached</b><span>No Claude or Codex sessions are running, or you have not picked any.</span><button class="primary" data-wpickopen="1">Pick terminals</button></div></div></section>
     <section class="view" id="v-resources"><div class="g2"><div class="panel"><div class="ptitle"><b>TreeMemory</b><span class="v"></span><div class="seg mini memMode"><button data-memmode="chart" title="Memory each tree used over the chart history period">Over time</button><button data-memmode="bars" title="Memory each tree is using right now">Right now</button></div></div><div class="chart" id="ch-mem-tree"></div><div class="hbars" id="res-mem-bars"></div></div><div class="panel"><div class="ptitle"><b>System memory</b></div><div class="chart" id="ch-mem-sys"></div></div><div class="panel"><div class="ptitle"><b>CPU</b><span class="v" id="cpu-v"></span></div><div class="chart" id="ch-cpu"></div></div><div class="panel"><div class="ptitle"><b>CPU by tree</b><span class="v muted">% of one core</span></div><div class="chart" id="ch-cpu-tree"></div></div><div class="panel"><div class="ptitle"><b>Dev servers running</b></div><div class="chart" id="ch-servers"></div></div><div class="panel"><div class="ptitle"><b>Claude sessions working</b></div><div class="chart" id="ch-working"></div></div></div><div class="panel resnow"><div class="ptitle"><b>Memory now</b><span class="v" id="res-now-v"></span></div><div class="bar" id="res-bar"></div><div class="legend" id="res-legend"></div></div><div class="panel"><div class="ptitle" data-rid="res-table"><b>Per tree over time</b></div><div id="res-table"></div></div></section>
     <section class="view" id="v-sessions"><div id="sessions-wrap" style="display:flex;flex-direction:column;gap:10px"></div></section>
     <section class="view" id="v-trees"><div class="panel" id="pool"></div><div class="panel" id="slots"></div></section>
@@ -4645,7 +4658,7 @@ function renderTerms(){if(!$('termside'))return;var stale=(S.trees||[]).filter(f
     '<div class="row" style="gap:6px;margin-top:6px"><button data-resume="'+esc(t.tree)+'" data-tip="'+(t.tmuxSession?'Its tmux session is still there: open it':'Start Claude --continue in it')+'">'+(t.tmuxSession?'Attach':'Resume')+'</button><button class="danger" data-closetree="'+esc(t.tree)+'" data-tip="Hand the worktree back to the pool">Return</button></div></div></div>'}).join('')+'</div>';
   (S.hosts||[]).forEach(function(ho){var mine=(S.sessions||[]).filter(function(x){return x.host===ho.id});
     h+='<div><div class="tshead"><span class="tsdot '+(ho.up?'ok':'bad')+'"></span>'+esc(ho.label)+(ho.up?'':'<span style="text-transform:none;letter-spacing:0;color:var(--bad)">· '+esc(ho.error||'offline')+', retrying</span>')+'</div>';
-    var rows=ho.terms.map(function(q){var k=ho.id+'/'+q.session,x=mine.find(function(s){return s.tmuxSession===q.session}),st=x?(x.menu||x.claudeState==='waiting'?'claude':x.claudeState==='working'?'work':''):q.agent?(q.agentState==='ask'?'claude':q.agentState==='work'?'work':'ok'):q.attached?'ok':'';
+    var rows=ho.terms.map(function(q){var k=ho.id+'/'+q.session,x=mine.find(function(s){return s.tmuxSession===q.session}),st=x?(x.menu||x.claudeState==='waiting'?'claude':x.claudeState==='working'?'work':''):q.agent?(q.agentState==='ask'||q.agentState==='perm'?'claude':q.agentState==='work'?'work':'ok'):q.attached?'ok':'';
       return '<div class="tsterm'+(TERM.cur===k?' on':'')+'" data-term="'+esc(ho.id)+'|'+esc(q.session)+'"><span class="tsdot '+st+'"></span><div class="grow">'+(x?'<b class="tsclip" title="'+esc(termTopic(x)||'')+'">'+esc(termTopic(x)||treeName(x.tree).replace(' · '+ho.label,''))+'</b>':'<b>'+esc(q.session)+'</b>')+'<div class="small muted tsclip">'+esc(x?treeName(x.tree).replace(' · '+ho.label,''):(cleanT(q.title)||q.cmd))+(q.windows>1?' · '+q.windows+' windows':'')+' · '+ago(q.activity)+'</div></div><button class="xbtn" data-killterm="'+esc(ho.id)+'|'+esc(q.session)+'" data-tip="End this tmux session">×</button></div>'});
     // sessions still in iTerm tabs on this Mac: one click brings their tab forward
     mine.filter(function(x){return x.term==='iterm'}).forEach(function(x){rows.push('<div class="tsterm" data-focus="'+esc(x.tree)+'"><span class="tsdot '+(x.menu||x.claudeState==='waiting'?'claude':x.claudeState==='working'?'work':'')+'"></span><div class="grow"><b class="tsclip" title="'+esc(termTopic(x)||'')+'">'+esc(termTopic(x)||treeName(x.tree))+'</b><div class="small muted tsclip">'+esc(treeName(x.tree))+' · iTerm tab</div></div></div>')});
@@ -4667,12 +4680,12 @@ if(window.ResizeObserver)new ResizeObserver(function(){var t=curTerm();if(t&&vie
 // green: done (its turn ended, nothing asked) · yellow: working · orange: a question or permission prompt waiting on you.
 // Each tile is its own tmux client (as a Terminals tab is), so typing in one goes straight to that session.
 var WALL={tiles:[],font:+(lsGet('pebtree-wall-font')||11),sig:'',nth:{}};
-var WALL_ST={ask:{bg:'#311104',dot:'#FF7A33',lb:'ASKING',ic:'?'},work:{bg:'#2a1e00',dot:'#FFC233',lb:'WORKING',ic:''},done:{bg:'#0f2210',dot:'#9BE06B',lb:'DONE',ic:'✓'},none:{bg:'#100b04',dot:'',lb:'',ic:''}};
+var WALL_ST={perm:{bg:'#360909',dot:'#FF5C5C',lb:'PERMISSION',ic:'⚠'},ask:{bg:'#311104',dot:'#FF7A33',lb:'ASKING',ic:'?'},work:{bg:'#2a1e00',dot:'#FFC233',lb:'WORKING',ic:''},done:{bg:'#0f2210',dot:'#9BE06B',lb:'DONE',ic:'✓'},none:{bg:'#100b04',dot:'',lb:'',ic:''}};
 var WALL_STALE=600000; // a tile nothing has happened in for 10 minutes dims (working and asking ones never do)
 var WALL_THEME={foreground:'#FFDDA8',cursor:'#FFB347',cursorAccent:'#100b04',selectionBackground:'rgba(255,179,71,.3)'};
 function wallAll(){var out=[];(S.hosts||[]).forEach(function(h){(h.terms||[]).forEach(function(q){out.push({key:h.id+'/'+q.session,host:h.id,session:q.session,q:q,h:h})})});return out}
 function wallAgent(a){var x=termSess(a.host,a.session);return x&&x.claudeState!=='none'?'Claude':a.q&&a.q.agent==='codex'?'Codex':''}
-function wallState(a){var x=termSess(a.host,a.session);if(x&&x.claudeState!=='none')return x.menu?'ask':x.claudeState==='working'?'work':'done';return a.q&&a.q.agent?a.q.agentState||'done':'none'}
+function wallState(a){var x=termSess(a.host,a.session);if(x&&x.claudeState!=='none')return x.menu?(x.menu.kind==='permission'?'perm':'ask'):x.claudeState==='working'?'work':'done';return a.q&&a.q.agent?a.q.agentState||'done':'none'}
 // what you picked, in the order you picked it; until you pick, every Claude and Codex session
 function wallPicked(){var v=lsGet('pebtree-wall');if(v==null)return null;try{var j=JSON.parse(v);return Array.isArray(j)?j:null}catch(e){return null}}
 function wallWanted(all){var p=wallPicked();if(p)return p.map(function(k){return all.find(function(a){return a.key===k})}).filter(Boolean);
@@ -4708,20 +4721,24 @@ function renderWall(){if(!WALL||!$('wallgrid')||!S||S.loading)return;var all=wal
     var ord=want.map(function(a){return a.key});WALL.tiles.sort(function(x,y){var i=ord.indexOf(x.key),j=ord.indexOf(y.key);return (i<0?1e9:i)-(j<0?1e9:j)});
     if(view==='wall')layoutWall()}
   paintWall(all)}
-function paintWall(all){var n={ask:0,work:0,done:0};
+function paintWall(all){var n={perm:0,ask:0,work:0,done:0},alarm=[];
   WALL.tiles.forEach(function(t,ix){var no=(ix<9?'0':'')+(ix+1),wx=t.tile.querySelector('.wix');if(wx.textContent!==no)wx.textContent=no;var a=all.find(function(q){return q.key===t.key})||{key:t.key,host:t.host,session:t.session,q:null},st=wallState(a),c=WALL_ST[st],x=termSess(a.host,a.session),ag=wallAgent(a);if(n[st]!=null)n[st]++;
     if(st!==t.st){t.st=st;t.tile.className='wtile '+st+(t.tile.contains(document.activeElement)?' focus':'');t.term.options.theme=Object.assign({},TERM_THEME,WALL_THEME,{background:c.bg})}
     var q=a.q||{},hl=a.h&&!a.h.local?' · '+a.h.label:'',tt=cleanT(q.title),lb=x?termTopic(x)||treeName(x.tree):a.session,
-      last=Math.max(t.typed||0,x?x.lastActive||0:q.output||q.activity||0),stale=st!=='work'&&st!=='ask'&&!!last&&Date.now()-last>WALL_STALE,
+      last=Math.max(t.typed||0,x?x.lastActive||0:q.output||q.activity||0),stale=st!=='work'&&st!=='ask'&&st!=='perm'&&!!last&&Date.now()-last>WALL_STALE,
       sub=(ag?ag+' · ':q.cmd?q.cmd+' · ':'')+(!x&&tt&&!/^[\w-]+(\.[\w-]+)+$/.test(tt)?tt+' · ':'')+(x?treeName(x.tree).replace(hl,''):String(q.cwd||'').split('/').pop()||a.session)+hl+(last?' · '+(stale?'idle '+ago(last).replace(' ago',''):ago(last)):''),
-      tip=st==='ask'&&x&&x.menu?x.menu.title:'',hd=t.tile.querySelector('.whd'),h=c.lb+'\u0001'+lb+'\u0001'+sub+'\u0001'+tip;
+      what=st==='perm'&&x&&x.menu?wallWhat(x.menu):'',
+      tip=(st==='ask'||st==='perm')&&x&&x.menu?x.menu.title+(x.menu.context?'\n\n'+x.menu.context.slice(0,600):''):'',hd=t.tile.querySelector('.whd');if(what)sub=what+' · '+sub;if(st==='perm')alarm.push({t:t,lb:lb,what:what});var h=c.lb+'\u0001'+lb+'\u0001'+sub+'\u0001'+tip;
     if(t.tile.classList.contains('stale')!==stale)t.tile.classList.toggle('stale',stale);
     if(hd._h!==h){hd._h=h;hd.querySelector('.wst').innerHTML=c.lb?'<span class="wic">'+c.ic+'</span>'+c.lb:'';hd.querySelector('b').textContent=lb;hd.querySelector('.wsub').textContent=sub;hd.title=tip||lb}});
-  var el=$('c-wall');if(el){el.textContent=n.ask?String(n.ask):'';el.classList.toggle('turn',!!n.ask);el.dataset.tip=n.ask?n.ask+' on the wall asking you something':''}
-  if(view!=='wall')return;$('wallempty').hidden=WALL.tiles.length>0||!S.hosts;
+  var el=$('c-wall'),need=n.perm+n.ask;if(el){el.textContent=need?String(need):'';el.classList.toggle('turn',!!need);el.classList.toggle('alarm',!!n.perm);el.dataset.tip=n.perm?n.perm+' waiting on your permission':need?need+' on the wall asking you something':''}
+  if(view!=='wall')return;
+  // red alert: a strip under the bar naming every session waiting on your permission, one click to it
+  $H('wallalarm').html=alarm.length?'<span class="wamark">⚠ PERMISSION NEEDED</span>'+alarm.map(function(a){return '<button data-walarm="'+esc(a.t.key)+'" title="'+esc(a.what||a.lb)+'"><b>'+esc(a.lb)+'</b>'+(a.what?'<span>'+esc(a.what)+'</span>':'')+'</button>'}).join(''):'';
+  $('wallalarm').hidden=!alarm.length;$('wallempty').hidden=WALL.tiles.length>0||!S.hosts;
   var p=wallPicked(),fs=!!document.fullscreenElement||!!WALL.pseudo,max=document.body.classList.contains('wallmax'),
     chip=function(k){return '<button class="wchip '+k+(n[k]?'':' zero')+'" data-wnext="'+k+'" data-tip="'+(n[k]?'Jump to the next one':'None right now')+'"><b>'+n[k]+'</b>'+WALL_ST[k].lb.toLowerCase()+'</button>'};
-  $H('wallbar').html='<span class="wbrand"><span class="wpr">pebtree:</span>~/wall<span class="wpr">$</span><span class="wcur"></span><small>'+WALL.tiles.length+' attached</small></span><button data-wpickopen="1" data-tip="Choose which terminals are on the wall">'+(p?'picked: '+WALL.tiles.length:'all agents')+' ▾</button>'+chip('ask')+chip('work')+chip('done')+'<span class="grow"></span>'+
+  $H('wallbar').html='<span class="wbrand"><span class="wpr">pebtree:</span>~/wall<span class="wpr">$</span><span class="wcur"></span><small>'+WALL.tiles.length+' attached</small></span><button data-wpickopen="1" data-tip="Choose which terminals are on the wall">'+(p?'picked: '+WALL.tiles.length:'all agents')+' ▾</button>'+(n.perm?chip('perm'):'')+chip('ask')+chip('work')+chip('done')+'<span class="grow"></span>'+
     '<button data-wfont="-1" data-tip="Smaller text">A−</button><button data-wfont="1" data-tip="Larger text">A+</button>'+(fs?'':'<button data-wmax="1" data-tip="'+(max?'Show the sidebar again':'Hide the sidebar')+'">'+(max?'sidebar':'hide sidebar')+'</button>')+
     '<button class="primary" data-wfs="1" data-tip="'+(fs?'Leave fullscreen · or hold Esc':'Fullscreen · ⌘⇧F. Esc still goes to the terminal; hold Esc to leave')+'">'+(fs?'exit fullscreen':'fullscreen')+'</button>'}
 // Fullscreen takes the whole screen for the wall. Esc stays the terminal's (Claude and Codex use it to interrupt):
@@ -4734,6 +4751,8 @@ function wallFullscreen(on){if(on==null)on=!document.fullscreenElement;
   el.requestFullscreen({navigationUI:'hide'}).then(function(){if(navigator.keyboard&&navigator.keyboard.lock)navigator.keyboard.lock(['Escape']).catch(function(){})},function(){WALL.pseudo=true;wallMaxSync();renderWall();setTimeout(function(){layoutWall(true)},50);toast('The browser kept its window, so the sidebar is hidden instead · ⌃⌘F fills the screen')})}
 document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&navigator.keyboard&&navigator.keyboard.unlock)navigator.keyboard.unlock();wallMaxSync();renderWall();setTimeout(function(){layoutWall(true)},80)});
 function wallStep(d){var n=WALL.tiles.length;if(!n)return;var i=WALL.tiles.findIndex(function(t){return t.tile.contains(document.activeElement)});var t=WALL.tiles[(i<0?(d>0?0:n-1):(i+d+n)%n)];if(WALL.zoom)wallZoom(t.key);t.term.focus()}
+// the command or tool a permission card is about, on one line: its first non-empty line of context, else its question
+function wallWhat(m){var l=String(m.context||'').split('\n').map(function(v){return v.trim()}).filter(function(v){return v&&v!=='—'});var w=l[0]&&l[1]&&l[0].length<=28&&!/[.:]$/.test(l[0])?l[0].replace(/\s+(command|tool)$/i,'')+': '+l[1]:l[0];return (w||m.title||'').replace(/\s+/g,' ').slice(0,120)}
 function wallNext(st){var list=WALL.tiles.filter(function(t){return t.st===st});if(!list.length)return;var i=(WALL.nth[st]=((WALL.nth[st]==null?-1:WALL.nth[st])+1)%list.length),t=list[i];if(WALL.zoom&&WALL.zoom!==t.key)wallZoom(t.key);t.term.focus();t.tile.scrollIntoView({block:'nearest'})}
 function wallPickDialog(){function paint(){var all=wallAll(),p=wallPicked(),on={};wallWanted(all).forEach(function(a){on[a.key]=1});
     var h='<div class="dlghead"><h3>Terminals on the wall</h3><button class="xbtn" id="dlgCancelX" data-tip="Close · Esc"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+
@@ -4747,13 +4766,14 @@ function wallPickDialog(){function paint(){var all=wallAll(),p=wallPicked(),on={
   $('dlgBody').onclick=function(e){var b=e.target.closest('[data-wpall]');if(!b)return;var k=b.dataset.wpall;wallSave(k==='agents'?null:k==='none'?[]:wallAll().map(function(a){return a.key}));renderWall();paint()};
   $('dlgBody').onchange=function(e){var c=e.target.closest('[data-wpick]');if(!c)return;var keys=wallWanted(wallAll()).map(function(a){return a.key}),k=c.dataset.wpick;
     keys=keys.filter(function(x){return x!==k});if(c.checked)keys.push(k);wallSave(keys);renderWall();paint()}}
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-wpickopen],[data-wnext],[data-wfont],[data-wmax],[data-wfs],[data-wzoom],[data-wopen],[data-wdrop],[data-wfocus]');if(!b)return;
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-wpickopen],[data-wnext],[data-wfont],[data-wmax],[data-wfs],[data-wzoom],[data-walarm],[data-wopen],[data-wdrop],[data-wfocus]');if(!b)return;
   if(b.dataset.wpickopen){wallPickDialog();return}
   if(b.dataset.wnext){wallNext(b.dataset.wnext);return}
   if(b.dataset.wfont){WALL.font=Math.max(8,Math.min(18,WALL.font+ +b.dataset.wfont));lsSet('pebtree-wall-font',String(WALL.font));WALL.tiles.forEach(function(t){t.term.options.fontSize=WALL.font});layoutWall(true);return}
   if(b.dataset.wmax){lsSet('pebtree-wall-max',lsGet('pebtree-wall-max')?'':'1');wallMaxSync();renderWall();setTimeout(function(){layoutWall(true)},50);return}
   if(b.dataset.wfs){wallFullscreen();return}
   if(b.dataset.wzoom){e.stopPropagation();wallZoom(b.dataset.wzoom);return}
+  if(b.dataset.walarm){var w=WALL.tiles.find(function(q){return q.key===b.dataset.walarm});if(w){if(WALL.zoom!==w.key)wallZoom(w.key);else w.term.focus()}return}
   if(b.dataset.wopen){e.stopPropagation();var t=WALL.tiles.find(function(q){return q.key===b.dataset.wopen});if(t)openTerm(t.host,t.session);return}
   if(b.dataset.wdrop){e.stopPropagation();var k=b.dataset.wdrop;wallSave(wallWanted(wallAll()).map(function(a){return a.key}).filter(function(x){return x!==k}));renderWall();return}
   if(b.dataset.wfocus){var f=WALL.tiles.find(function(q){return q.key===b.dataset.wfocus});if(f)f.term.focus()}});
