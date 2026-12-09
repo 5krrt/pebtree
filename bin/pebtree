@@ -203,19 +203,40 @@ async function readVm(sys) {
   lastSwapIns = { ...ins, rate: prev ? prev.rate * 0.7 + rate * 0.3 : 0 };
   Object.assign(sys, { appMB: Math.max(0, anon - purge), wiredMB: wired, compressorMB: comp, cachedMB: file + purge, usedMB: Math.max(0, anon - purge) + wired + comp, swapInMBs: +lastSwapIns.rate.toFixed(2) });
 }
+// CPU use across all cores since the last call, the way top's "CPU usage" line counts it, from the kernel's tick counters.
+let lastTicks = null;
+function cpuUsage() {
+  const t = { user: 0, sys: 0, all: 0 };
+  for (const c of os.cpus()) { const x = c.times; t.user += x.user + x.nice; t.sys += x.sys; t.all += x.user + x.nice + x.sys + x.idle + x.irq; }
+  const p = lastTicks; lastTicks = t;
+  if (!p || t.all <= p.all) return { cpuUser: 0, cpuSys: 0 };
+  const d = t.all - p.all;
+  return { cpuUser: +(100 * (t.user - p.user) / d).toFixed(1), cpuSys: +(100 * (t.sys - p.sys) / d).toFixed(1) };
+}
+cpuUsage();
+// top is the only way to read each process's memory footprint, but one `top -l 1` costs over a second of kernel CPU
+// (and several seconds on a busy Mac), so it runs every 30s in the background and the fast loop reads the last result.
+const TOP_MS = 30000;
+const footCache = { foot: new Map(), mem: null, at: 0, busy: false };
+function refreshTopCache() {
+  if (footCache.busy || Date.now() - footCache.at < TOP_MS) return;
+  footCache.busy = true;
+  run('top', ['-l', '1', '-o', 'mem', '-n', '150', '-stats', 'pid,mem']).then((out) => {
+    const foot = new Map();
+    let mem = null;
+    for (const line of out.split('\n')) {
+      let m;
+      if ((m = line.match(/PhysMem:\s*(\S+) used \((\S+) wired(?:, (\S+) compressor)?/))) mem = { usedMB: parseMem(m[1]), wiredMB: parseMem(m[2]), compressorMB: parseMem(m[3] || '0M') };
+      else if ((m = line.match(/^\s*(\d+)\s+(\d[\d.]*[BKMG])/))) foot.set(+m[1], parseMem(m[2]));
+    }
+    if (foot.size) Object.assign(footCache, { foot, mem });
+  }).finally(() => { footCache.at = Date.now(); footCache.busy = false; });
+}
 async function readTop() {
-  const out = await run('top', ['-l', '1', '-o', 'mem', '-n', '150', '-stats', 'pid,mem']);
-  const foot = new Map();
-  const sys = { cpuUser: 0, cpuSys: 0, usedMB: 0, wiredMB: 0, compressorMB: 0 };
-  for (const line of out.split('\n')) {
-    let m;
-    if ((m = line.match(/CPU usage:\s*([\d.]+)% user,\s*([\d.]+)% sys/))) { sys.cpuUser = +m[1]; sys.cpuSys = +m[2]; }
-    else if ((m = line.match(/PhysMem:\s*(\S+) used \((\S+) wired(?:, (\S+) compressor)?/))) {
-      sys.usedMB = parseMem(m[1]); sys.wiredMB = parseMem(m[2]); sys.compressorMB = parseMem(m[3] || '0M');
-    } else if ((m = line.match(/^\s*(\d+)\s+(\d[\d.]*[BKMG])/))) foot.set(+m[1], parseMem(m[2]));
-  }
+  refreshTopCache();
+  const sys = { ...cpuUsage(), usedMB: 0, wiredMB: 0, compressorMB: 0, ...footCache.mem };
   await readVm(sys).catch(() => {});
-  return { foot, sys };
+  return { foot: footCache.foot, sys };
 }
 
 async function readSwapAndPressure() {
@@ -2081,11 +2102,13 @@ function send(res, code, body, type = 'application/json') {
 
 // Changes whenever pebtree itself is edited and restarted; an open page compares it and reloads itself.
 const BUILD = String(Math.round(fs.statSync(__filename).mtimeMs));
-function serialState(wantCoarse) {
+// since / coarseSince: the newest chart points the page already holds, so a refresh sends only the points after them,
+// not the whole hour (or day) again. coarseTail is the last minute so far, averaged; it changes every refresh so it always comes.
+function serialState(wantCoarse, since, coarseSince) {
   if (!state) return { loading: true };
   const { services, ...rest } = state;
   const all = [...services.values()].filter((s) => s.kind !== 'claude').map(publicService).sort((a, b) => treeCmp(a, b) || b.memMB - a.memMB);
-  return { ...rest, hosts: hostsState(), presets: presets(), ids: idsMeta(), sims, servers: all, history: historyFor('1h'), ...(wantCoarse ? { coarse: historyFor('24h') } : {}), settings: { ...settings, lock: undefined }, lock: { enabled: lockOn(), minutes: lockMinutes(), set: !!(settings.lock && settings.lock.hash) }, actions: actionLog.slice().reverse(), slowUpdated: slow.updated, build: BUILD, prsAll: allPRs(), ghUser: ghUser(), decisions: readDecisions().filter((x) => x.status === 'open'), tickets: ticketsState() };
+  return { ...rest, hosts: hostsState(), presets: presets(), ids: idsMeta(), sims, servers: all, history: since ? fine.filter((p) => p.t > since) : historyFor('1h'), histDelta: !!since, ...(wantCoarse ? { coarse: coarse.filter((p) => p.t >= Date.now() - RANGES['24h'] && p.t > coarseSince), coarseDelta: !!coarseSince, coarseTail: fine.length ? averageSamples(fine.slice(-15)) : null } : {}), settings: { ...settings, lock: undefined }, lock: { enabled: lockOn(), minutes: lockMinutes(), set: !!(settings.lock && settings.lock.hash) }, actions: actionLog.slice().reverse(), slowUpdated: slow.updated, build: BUILD, prsAll: allPRs(), ghUser: ghUser(), decisions: readDecisions().filter((x) => x.status === 'open'), tickets: ticketsState() };
 }
 
 // How the page names every tree and session id it may show: "cbc-ditto 24" and which host it is on.
@@ -2153,7 +2176,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { items: await hostOf(cs).call('chat', { dir: cs.path, limit: Math.min(200, +url.searchParams.get('limit') || 60), file: cs.transcriptFile }).catch(() => []) });
   }
   if (req.method === 'GET' && url.pathname === '/api/journal') return send(res, 200, { entries: listJournal(), running: journalRunning, missing: missingDays(), enabled: !!settings.journalEnabled, hour: JOURNAL_HOUR });
-  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, serialState(url.searchParams.get('coarse') === '1'));
+  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, serialState(url.searchParams.get('coarse') === '1', +url.searchParams.get('since') || 0, +url.searchParams.get('coarseSince') || 0));
   // One file of a drop, uploaded by the page: written to <tree>/.pebtree-drops/<batch>/<its path inside the drop>.
   if (req.method === 'POST' && url.pathname === '/api/drop-file') {
     if (req.headers['x-pebtree-token'] !== TOKEN) return send(res, 403, { error: 'token' });
@@ -4097,7 +4120,9 @@ document.addEventListener('click',function(e){if(e.target.id==='lockgo')tryUnloc
 document.addEventListener('keydown',function(e){if(e.target.id==='lockpass'&&e.key==='Enter'){e.preventDefault();tryUnlock()}},true);
 // tell pebtree you are here (at most every 30s) so it does not auto-lock while you use it
 var LASTPING=0;['pointerdown','keydown','wheel','pointermove'].forEach(function(t){addEventListener(t,function(){if(LOCKED||Date.now()-LASTPING<30000)return;LASTPING=Date.now();act({op:'activity'})},{passive:true,capture:true})});
-function refresh(force){var wc=needCoarse()&&(force||Date.now()-coarseAt>60000);return fetch('/api/state'+(wc?'?coarse=1':'')).then(function(r){return r.json()}).then(function(d){if(d&&d.locked){showLock();return}if(LOCKED)hideLock();if(d.coarse){COARSE=d.coarse;coarseAt=Date.now()}S=d;maybeReload(d.build);$('live').style.background='var(--ok)';$('liveText').textContent='live';if(!S.loading)dataRender()}).then(function(){FAILS=0},function(){FAILS++;var down=FAILS>=12;$('live').style.background=down?'var(--bad)':'var(--warn)';$('liveText').textContent=down?'pebtree is not running':'reconnecting…';if(!down)setTimeout(refresh,1000)})}
+// HIST: the last hour of chart points. The page asks only for points newer than the last one it holds.
+var HIST=[],CREAL=[];
+function refresh(force){var wc=needCoarse()&&(force||Date.now()-coarseAt>60000),hl=HIST.length?HIST[HIST.length-1].t:0,cl=wc&&CREAL.length?CREAL[CREAL.length-1].t:0,q=[wc?'coarse=1':'',hl?'since='+hl:'',cl?'coarseSince='+cl:''].filter(Boolean).join('&');return fetch('/api/state'+(q?'?'+q:'')).then(function(r){return r.json()}).then(function(d){if(d&&d.locked){showLock();return}if(LOCKED)hideLock();if(d.coarse){var cl2=CREAL.length?CREAL[CREAL.length-1].t:0,ccut=(d.at||Date.now())-86400000;CREAL=(d.coarseDelta?CREAL.concat(d.coarse.filter(function(p){return p.t>cl2})):d.coarse).filter(function(p){return p.t>=ccut});COARSE=d.coarseTail?CREAL.concat([d.coarseTail]):CREAL;coarseAt=Date.now()}if(d.history){var last=HIST.length?HIST[HIST.length-1].t:0,cut=(d.at||Date.now())-3600000;HIST=(d.histDelta?HIST.concat(d.history.filter(function(p){return p.t>last})):d.history).filter(function(p){return p.t>=cut});d.history=HIST}S=d;maybeReload(d.build);$('live').style.background='var(--ok)';$('liveText').textContent='live';if(!S.loading)dataRender()}).then(function(){FAILS=0},function(){FAILS++;var down=FAILS>=12;$('live').style.background=down?'var(--bad)':'var(--warn)';$('liveText').textContent=down?'pebtree is not running':'reconnecting…';if(!down)setTimeout(refresh,1000)})}
 var FAILS=0;
 
 /* ---------- events ---------- */
