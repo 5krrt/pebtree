@@ -907,7 +907,7 @@ function transcriptInfoCached(dir, only, slug) {
 
 // Claude Code writes a {"type":"pr-link"} record for every PR a session creates or links. Read each file
 // once, then only what was appended, so a large transcript is not re-read on every change.
-const prLinkCache = new Map();
+const prLinkCache = new Map(), PR_LINK = Buffer.from('"pr-link"');
 // slug: owner/repo of the session's own GitHub origin. PR links to any other repo (a dependency, another service)
 // carry numbers that mean nothing there.
 const sameRepo = (a, slug) => !slug || !a || String(a).toLowerCase() === String(slug).toLowerCase();
@@ -915,13 +915,29 @@ function prLinks(file, slug) {
   let c = prLinkCache.get(file);
   try {
     const size = fs.statSync(file).size;
-    if (!c || size < c.size) c = { size: 0, nums: [], rest: '' };
+    if (!c || size < c.size) c = { size: 0, nums: [], rest: Buffer.alloc(0) };
+    // in 4 MB pieces, searching the bytes and decoding only the lines that match: a transcript can be 100 MB, and
+    // reading it whole as text cost ~450 MB and stalled the server
     if (size > c.size) {
-      const fd = fs.openSync(file, 'r'), buf = Buffer.alloc(size - c.size);
-      fs.readSync(fd, buf, 0, buf.length, c.size); fs.closeSync(fd);
-      const text = c.rest + buf.toString('utf8'), lines = text.split('\n');
-      c.rest = lines.pop();
-      for (const l of lines) if (l.includes('"pr-link"')) { try { const j = JSON.parse(l); if (j.type === 'pr-link' && j.prNumber && sameRepo(j.prRepository, slug)) { c.nums = c.nums.filter((n) => n !== j.prNumber); c.nums.push(j.prNumber); } } catch { /* partial line */ } }
+      // one buffer, reused: the unfinished last line (under 1 MB) moves to its front and the next piece is read in after it
+      const fd = fs.openSync(file, 'r'), buf = Buffer.alloc(c.rest.length + Math.min(4 * 1048576, size - c.size));
+      let have = c.rest.copy(buf, 0);
+      try {
+        while (c.size < size) {
+          const n = fs.readSync(fd, buf, have, Math.min(buf.length - have, size - c.size), c.size);
+          if (!n) break;
+          c.size += n;
+          const b = buf.subarray(0, have + n), end = b.lastIndexOf(10) + 1;
+          for (let i = b.indexOf(PR_LINK); i >= 0 && i < end; i = b.indexOf(PR_LINK, i + 1)) {
+            const e = b.indexOf(10, i);
+            try { const j = JSON.parse(b.toString('utf8', b.lastIndexOf(10, i) + 1, e)); if (j.type === 'pr-link' && j.prNumber && sameRepo(j.prRepository, slug)) { c.nums = c.nums.filter((x) => x !== j.prNumber); c.nums.push(j.prNumber); } } catch { /* not a record */ }
+            i = e;
+          }
+          // an unfinished line over 1 MB is a tool result, never a pr-link record: drop it rather than carry it
+          have = b.length - end > 1048576 ? 0 : b.copy(buf, 0, end);
+        }
+        c.rest = Buffer.from(buf.subarray(0, have));
+      } finally { fs.closeSync(fd); }
       c.size = size;
     }
     prLinkCache.set(file, c);
