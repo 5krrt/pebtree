@@ -3229,7 +3229,7 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wchip b{font-weight:800;font-size:13.5px}
 .wchip.ask{--k:var(--ak0);--kg:rgba(255,106,26,.55)}.wchip.work{--k:var(--wk0);--kg:rgba(255,176,0,.45)}.wchip.done{--k:var(--ok0);--kg:rgba(155,224,107,.45)}
 .wallbar .wchip:hover{background:color-mix(in srgb,var(--k) 14%,transparent)!important;color:var(--k)!important}
-.wchip.perm{--k:#FF6B6B;--kg:rgba(255,92,92,.6);animation:wbeat .9s ease-in-out infinite}
+.wchip.perm{--k:#FF6B6B;--kg:rgba(255,92,92,.6)}
 .wchip.zero{--k:var(--amd);--kg:transparent}
 .wallgrid{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}body.wallmax .wallgrid{gap:6px}
 .wrow{flex:1;min-height:0;display:flex;gap:8px}body.wallmax .wrow{gap:6px}
@@ -3270,17 +3270,9 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wbody{flex:1;position:relative;min-height:0;overflow:hidden}.wbody .xt{position:absolute;inset:4px 4px 3px 8px}
 .wbody .xterm-rows{text-shadow:0 0 5px rgba(255,170,70,.22)}
 @keyframes wglow{50%{opacity:1}}
-@keyframes wbeat{50%{outline:1px solid #FF5C5C;outline-offset:-1px}}
-@keyframes walarm{50%{box-shadow:0 0 0 1px #FF5C5C,0 0 26px rgba(255,60,60,.55)}}
-.wallalarm[hidden]{display:none}
-.wallalarm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;padding:6px 8px;background:#7a0d12;border:1px solid #FF5C5C;border-radius:3px;color:#FFE9E9;font:600 12px/1.2 var(--wf);box-shadow:0 0 18px rgba(255,60,60,.35);animation:walarm 1.2s ease-in-out infinite}
-.wallalarm .wamark{font-weight:800;letter-spacing:.06em;padding-right:4px}
-.wallalarm button{display:inline-flex;align-items:center;gap:8px;max-width:420px;font:600 12px/1 var(--wf)!important;padding:5px 9px!important;border-radius:2px!important;background:#FFE9E9!important;color:#5a070b!important;border:0!important;cursor:pointer}
-.wallalarm button b{white-space:nowrap;flex:none;max-width:200px;overflow:hidden;text-overflow:ellipsis}.wallalarm button span{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.wallalarm button:hover,.wallalarm button:focus-visible{background:#fff!important;outline:2px solid #FFE9E9;outline-offset:1px}
 nav .count.alarm{background:#FF5C5C!important;color:#120d02!important}
 @keyframes wspin{0%{content:'⠋'}10%{content:'⠙'}20%{content:'⠹'}30%{content:'⠸'}40%{content:'⠼'}50%{content:'⠴'}60%{content:'⠦'}70%{content:'⠧'}80%{content:'⠇'}90%{content:'⠏'}}
-@media (prefers-reduced-motion:reduce){.wtile.nudge::after{animation:none;opacity:.7}.wallalarm,.wallbar .wchip.perm,.wtile.perm::after{animation:none}.wtile.perm::after{opacity:1}.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wtile.nudge::after{animation:none;opacity:.7}.wtile.perm::after{animation:none}.wtile.perm::after{opacity:1}.wtile.ask::after,.wtile.work .whd .wic::before{animation:none}.wtile.ask::after{opacity:1}}
 /* crowded (10+ tiles): slimmer status lines so the terminals keep the room */
 .wallgrid.dense .whd{height:19px;font-size:10.5px;gap:6px}.wallgrid.dense .whd b{font-size:11.5px}.wallgrid.dense .whd .wix{min-width:22px}.wallgrid.dense .whd button{width:17px;height:16px;font-size:11px}
 .wallgrid.dense .wbody .xt{inset:2px 3px 2px 5px}
@@ -3339,7 +3331,7 @@ nav .count.alarm{background:#FF5C5C!important;color:#120d02!important}
     <span id="alerthome" hidden></span><div id="alert"></div>
     <section class="view" id="v-overview"><div class="cols2 panes"><div class="col feedcol"><div id="yourturn"></div></div><div class="col dashcol"><div class="tiles" id="tiles"></div><div class="panel"><div class="ptitle"><b>TreeMemory</b><span class="v" id="ov-mem-v"></span><div class="seg mini memMode"><button data-memmode="chart" title="Memory each tree used over the chart history period">Over time</button><button data-memmode="bars" title="Memory each tree is using right now">Right now</button></div></div><div class="chartrow" id="ov-mem-chartrow"><div class="chart" id="ch-ov-mem"></div><div class="vlegend" id="ov-mem-legend"></div></div><div class="hbars" id="ov-mem-bars"></div></div><div class="panel"><div class="ptitle"><b>Swap and compressed memory</b><span class="info" tabindex="0">i<span class="infotip">When the Mac needs more than its RAM, macOS first squeezes idle memory into a compressed form (compressed), then writes it out to disk (swap). A little is normal. Swap that just sits on disk costs nothing; the lag you feel comes when the Mac keeps reading it back, so the Swap tile and the warning watch that rate rather than the amount. Closing whatever holds the most memory is the quickest way to bring it down.</span></span></div><div class="chart" id="ch-ov-swapcpu"></div></div><div class="panel"><div class="ptitle"><b>Trees</b><span class="v muted">sorted by tree</span></div><div id="ov-trees"></div></div></div></div></section>
     <section class="view" id="v-terms"><div class="termwrap"><div class="panel termside" id="termside"></div><div class="panel termmain"><div class="termtabs" id="termtabs"></div><div class="termhost" id="termhost"><div class="termempty" id="termempty">Pick a session on the left, or start a new one.<br><span class="small">Closing a tab here only detaches; the session keeps running in tmux, on its host.</span></div></div></div></div></section>
-    <section class="view" id="v-wall"><div class="wallwrap"><div class="wallbar" id="wallbar"></div><div class="wallalarm" id="wallalarm" role="alert" hidden></div><div class="wallgrid" id="wallgrid"></div><div class="wallempty" id="wallempty" hidden><b>$ wall: nothing attached</b><span>No Claude or Codex sessions are running, or you have not picked any.</span><button class="primary" data-wpickopen="1">Pick terminals</button></div></div></section>
+    <section class="view" id="v-wall"><div class="wallwrap"><div class="wallbar" id="wallbar"></div><div class="wallgrid" id="wallgrid"></div><div class="wallempty" id="wallempty" hidden><b>$ wall: nothing attached</b><span>No Claude or Codex sessions are running, or you have not picked any.</span><button class="primary" data-wpickopen="1">Pick terminals</button></div></div></section>
     <section class="view" id="v-resources"><div class="g2"><div class="panel"><div class="ptitle"><b>TreeMemory</b><span class="v"></span><div class="seg mini memMode"><button data-memmode="chart" title="Memory each tree used over the chart history period">Over time</button><button data-memmode="bars" title="Memory each tree is using right now">Right now</button></div></div><div class="chart" id="ch-mem-tree"></div><div class="hbars" id="res-mem-bars"></div></div><div class="panel"><div class="ptitle"><b>System memory</b></div><div class="chart" id="ch-mem-sys"></div></div><div class="panel"><div class="ptitle"><b>CPU</b><span class="v" id="cpu-v"></span></div><div class="chart" id="ch-cpu"></div></div><div class="panel"><div class="ptitle"><b>CPU by tree</b><span class="v muted">% of one core</span></div><div class="chart" id="ch-cpu-tree"></div></div><div class="panel"><div class="ptitle"><b>Dev servers running</b></div><div class="chart" id="ch-servers"></div></div><div class="panel"><div class="ptitle"><b>Claude sessions working</b></div><div class="chart" id="ch-working"></div></div></div><div class="panel resnow"><div class="ptitle"><b>Memory now</b><span class="v" id="res-now-v"></span></div><div class="bar" id="res-bar"></div><div class="legend" id="res-legend"></div></div><div class="panel"><div class="ptitle" data-rid="res-table"><b>Per tree over time</b></div><div id="res-table"></div></div></section>
     <section class="view" id="v-sessions"><div id="sessions-wrap" style="display:flex;flex-direction:column;gap:10px"></div></section>
     <section class="view" id="v-trees"><div class="panel" id="pool"></div><div class="panel" id="slots"></div></section>
@@ -4806,23 +4798,21 @@ function renderWall(){if(!WALL||!$('wallgrid')||!S||S.loading)return;var all=wal
     var ord=want.map(function(a){return a.key});WALL.tiles.sort(function(x,y){var i=ord.indexOf(x.key),j=ord.indexOf(y.key);return (i<0?1e9:i)-(j<0?1e9:j)});
     if(view==='wall')layoutWall()}
   paintWall(all)}
-function paintWall(all){var n={perm:0,ask:0,work:0,done:0},alarm=[];
+function paintWall(all){var n={perm:0,ask:0,work:0,done:0};
   WALL.tiles.forEach(function(t,ix){var no=(ix<9?'0':'')+(ix+1),wx=t.tile.querySelector('.wix');if(wx.textContent!==no)wx.textContent=no;var a=all.find(function(q){return q.key===t.key})||{key:t.key,host:t.host,session:t.session,q:null},st=wallState(a),c=WALL_ST[st],x=termSess(a.host,a.session);if(n[st]!=null)n[st]++;
     if(st!==t.st){t.st=st;t.tile.className='wtile '+st+(t.tile.contains(document.activeElement)?' focus':'');t.term.options.theme=Object.assign({},TERM_THEME,WALL_THEME,{background:c.bg})}
     var q=a.q||{},hl=a.h&&!a.h.local?' · '+a.h.label:'',tt=cleanT(q.title),lb=x?termTopic(x)||treeName(x.tree):tt&&!/^[\w-]+(\.[\w-]+)+$/.test(tt)?tt:a.session,
       last=Math.max(t.typed||0,x?x.lastActive||0:q.output||q.activity||0),old=!!last&&Date.now()-last>WALL_STALE,stale=old&&st==='none',nudge=old&&st==='done',
       sub=(x?treeName(x.tree).replace(hl,''):String(q.cwd||'').split('/').pop()||a.session)+hl+(stale?' · idle '+ago(last).replace(' ago',''):nudge?' · waiting '+ago(last).replace(' ago',''):''),
       what=st==='perm'&&x&&x.menu?wallWhat(x.menu):'',
-      tip=(st==='ask'||st==='perm')&&x&&x.menu?x.menu.title+(x.menu.context?'\n\n'+x.menu.context.slice(0,600):''):'',hd=t.tile.querySelector('.whd');if(what)sub=what+' · '+sub;if(st==='perm')alarm.push({t:t,lb:lb,what:what});var h=c.lb+'\u0001'+lb+'\u0001'+sub+'\u0001'+tip;
+      tip=(st==='ask'||st==='perm')&&x&&x.menu?x.menu.title+(x.menu.context?'\n\n'+x.menu.context.slice(0,600):''):'',hd=t.tile.querySelector('.whd');if(what)sub=what+' · '+sub;var h=c.lb+'\u0001'+lb+'\u0001'+sub+'\u0001'+tip;
     var sl=q.statusLines==null?1:q.statusLines,top=!!q.statusTop;if(a.q&&(sl!==t.sl||top!==t.st0)){t.sl=sl;t.st0=top;fitTerm(t)}
     if(t.tile.classList.contains('stale')!==stale)t.tile.classList.toggle('stale',stale);
     if(t.tile.classList.contains('nudge')!==nudge)t.tile.classList.toggle('nudge',nudge);
     if(hd._h!==h){hd._h=h;var ws=hd.querySelector('.wst');ws.innerHTML=c.lb?'<span class="wic">'+c.ic+'</span>':'';ws.title=c.lb.toLowerCase();ws.setAttribute('aria-label',c.lb.toLowerCase());hd.querySelector('b').textContent=lb;hd.querySelector('.wsub').textContent=sub;hd.title=tip||lb}});
   var el=$('c-wall'),need=n.perm+n.ask;if(el){el.textContent=need?String(need):'';el.classList.toggle('turn',!!need);el.classList.toggle('alarm',!!n.perm);el.dataset.tip=n.perm?n.perm+' waiting on your permission':need?need+' on the wall asking you something':''}
   if(view!=='wall')return;
-  // red alert: a strip under the bar naming every session waiting on your permission, one click to it
-  $H('wallalarm').html=alarm.length?'<span class="wamark">⚠ PERMISSION NEEDED</span>'+alarm.map(function(a){return '<button data-walarm="'+esc(a.t.key)+'" title="'+esc(a.what||a.lb)+'"><b>'+esc(a.lb)+'</b>'+(a.what?'<span>'+esc(a.what)+'</span>':'')+'</button>'}).join(''):'';
-  $('wallalarm').hidden=!alarm.length;$('wallempty').hidden=WALL.tiles.length>0||!S.hosts;
+  $('wallempty').hidden=WALL.tiles.length>0||!S.hosts;
   var p=wallPicked(),fs=!!document.fullscreenElement||!!WALL.pseudo,max=document.body.classList.contains('wallmax'),
     chip=function(k){return '<button class="wchip '+k+(n[k]?'':' zero')+'" data-wnext="'+k+'" data-tip="'+(n[k]?'Jump to the next one':'None right now')+'"><b>'+n[k]+'</b>'+WALL_ST[k].lb.toLowerCase()+'</button>'};
   $H('wallbar').html='<span class="wcount">'+WALL.tiles.length+' terminal'+(WALL.tiles.length===1?'':'s')+'</span><button data-wpickopen="1" data-tip="Choose which terminals are on the wall">'+(p?'picked: '+WALL.tiles.length:'all agents')+' ▾</button>'+(n.perm?chip('perm'):'')+chip('ask')+chip('work')+chip('done')+'<span class="grow"></span>'+
@@ -4886,7 +4876,7 @@ function wallPickDialog(){function paint(){var all=wallAll(),p=wallPicked(),on={
   $('dlgBody').oninput=function(e){if(e.target.id!=='wpCols')return;lsSet('pebtree-wall-cols',e.target.value);if(!wallByRepo())lsSet('pebtree-wall-group','1');layoutWall(true);paintWall(wallAll())};
   $('dlgBody').onchange=function(e){var c=e.target.closest('[data-wpick]');if(!c)return;var keys=wallWanted(wallAll()).map(function(a){return a.key}),k=c.dataset.wpick;
     keys=keys.filter(function(x){return x!==k});if(c.checked)keys.push(k);wallSave(keys);renderWall();paint()}}
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-wpickopen],[data-wnext],[data-wfont],[data-wmax],[data-wfs],[data-wzoom],[data-walarm],[data-wgroup],[data-wcol],[data-wcolnew],[data-wopen],[data-wdrop],[data-wfocus]');if(!b)return;
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-wpickopen],[data-wnext],[data-wfont],[data-wmax],[data-wfs],[data-wzoom],[data-wgroup],[data-wcol],[data-wcolnew],[data-wopen],[data-wdrop],[data-wfocus]');if(!b)return;
   if(b.dataset.wpickopen){wallPickDialog();return}
   if(b.dataset.wnext){wallNext(b.dataset.wnext);return}
   if(b.dataset.wfont){WALL.font=Math.max(8,Math.min(18,WALL.font+ +b.dataset.wfont));lsSet('pebtree-wall-font',String(WALL.font));WALL.tiles.forEach(function(t){t.term.options.fontSize=WALL.font});layoutWall(true);return}
@@ -4896,7 +4886,6 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   if(b.dataset.wcol){e.stopPropagation();wallColDialog(b.dataset.wcol);return}
   if(b.dataset.wgroup){lsSet('pebtree-wall-group',b.dataset.wgroup);renderWall();layoutWall(true);paintWall(wallAll());return}
   if(b.dataset.wzoom){e.stopPropagation();wallZoom(b.dataset.wzoom);return}
-  if(b.dataset.walarm){var w=WALL.tiles.find(function(q){return q.key===b.dataset.walarm});if(w){if(WALL.zoom!==w.key)wallZoom(w.key);else w.term.focus()}return}
   if(b.dataset.wopen){e.stopPropagation();var t=WALL.tiles.find(function(q){return q.key===b.dataset.wopen});if(t)openTerm(t.host,t.session);return}
   if(b.dataset.wdrop){e.stopPropagation();var k=b.dataset.wdrop;wallSave(wallWanted(wallAll()).map(function(a){return a.key}).filter(function(x){return x!==k}));renderWall();return}
   if(b.dataset.wfocus){var f=WALL.tiles.find(function(q){return q.key===b.dataset.wfocus});if(f)f.term.focus()}});
