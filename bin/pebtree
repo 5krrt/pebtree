@@ -2966,7 +2966,7 @@ body.cardrag #yt-pinned,body.cardrag #yt-parked,body.cardrag #yt-archive,body.ca
 .droptgt{outline:2px dashed var(--accent)!important;background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .pathmenu .pmk{float:right;color:var(--faint);font-size:11.5px;margin-left:18px}.pathmenu button[disabled]{opacity:.45;cursor:default}
 .post.entering{animation:cardin .32s ease-out}@keyframes cardin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-#alert .panel.alert,.dashcol>#alert .panel.alert{margin:0;padding:12px 16px}#alert:empty{display:none}.dashcol>#alert .panel.alert{flex-wrap:wrap}
+#alert .panel.alert,.dashcol>#alert .panel.alert{margin:0;padding:12px 16px}#alert:empty{display:none}body.wallv #alert{display:none}.dashcol>#alert .panel.alert{flex-wrap:wrap}
 #yt-list .post-head{cursor:grab}#yt-list .post-head:active{cursor:grabbing}#yt-list .post-head button,#yt-list .post-head a{cursor:pointer}.post.dragging{opacity:.45}
 .dropmark{height:3px;border-radius:2px;background:var(--accent);margin:-1px 4px;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
 #yt-sub a{color:var(--accent)}.when .dots{margin-right:3px;vertical-align:middle}.parkedh{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin:0 2px 8px}
