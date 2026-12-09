@@ -1807,6 +1807,12 @@ function treePrNums(t) {
 }
 // Who "mine" is: config.json githubUser, else whoever gh is logged in as.
 function ghUser() { return CONFIG.githubUser || ME; }
+const prsRevCache = { json: '', rev: '' };
+function prsFor(have) {
+  const list = allPRs(), json = JSON.stringify(list);
+  if (json !== prsRevCache.json) Object.assign(prsRevCache, { json, rev: crypto.createHash('sha1').update(json).digest('hex').slice(0, 12) });
+  return have && have === prsRevCache.rev ? { prsRev: have } : { prsAll: list, prsRev: prsRevCache.rev };
+}
 function allPRs() {
   const byPr = {};
   for (const t of slow.trees.values()) for (const n of treePrNums(t)) (byPr[prKey(t.slug, n)] = byPr[prKey(t.slug, n)] || []).push(t.tree);
@@ -2104,11 +2110,12 @@ function send(res, code, body, type = 'application/json') {
 const BUILD = String(Math.round(fs.statSync(__filename).mtimeMs));
 // since / coarseSince: the newest chart points the page already holds, so a refresh sends only the points after them,
 // not the whole hour (or day) again. coarseTail is the last minute so far, averaged; it changes every refresh so it always comes.
-function serialState(wantCoarse, since, coarseSince) {
+// prs: the revision of the PR list the page holds; the list (the biggest part of a refresh) comes only when it changed.
+function serialState(wantCoarse, since, coarseSince, prs) {
   if (!state) return { loading: true };
   const { services, ...rest } = state;
   const all = [...services.values()].filter((s) => s.kind !== 'claude').map(publicService).sort((a, b) => treeCmp(a, b) || b.memMB - a.memMB);
-  return { ...rest, hosts: hostsState(), presets: presets(), ids: idsMeta(), sims, servers: all, history: since ? fine.filter((p) => p.t > since) : historyFor('1h'), histDelta: !!since, ...(wantCoarse ? { coarse: coarse.filter((p) => p.t >= Date.now() - RANGES['24h'] && p.t > coarseSince), coarseDelta: !!coarseSince, coarseTail: fine.length ? averageSamples(fine.slice(-15)) : null } : {}), settings: { ...settings, lock: undefined }, lock: { enabled: lockOn(), minutes: lockMinutes(), set: !!(settings.lock && settings.lock.hash) }, actions: actionLog.slice().reverse(), slowUpdated: slow.updated, build: BUILD, prsAll: allPRs(), ghUser: ghUser(), decisions: readDecisions().filter((x) => x.status === 'open'), tickets: ticketsState() };
+  return { ...rest, hosts: hostsState(), presets: presets(), ids: idsMeta(), sims, servers: all, history: since ? fine.filter((p) => p.t > since) : historyFor('1h'), histDelta: !!since, ...(wantCoarse ? { coarse: coarse.filter((p) => p.t >= Date.now() - RANGES['24h'] && p.t > coarseSince), coarseDelta: !!coarseSince, coarseTail: fine.length ? averageSamples(fine.slice(-15)) : null } : {}), settings: { ...settings, lock: undefined }, lock: { enabled: lockOn(), minutes: lockMinutes(), set: !!(settings.lock && settings.lock.hash) }, actions: actionLog.slice().reverse(), slowUpdated: slow.updated, build: BUILD, ...prsFor(prs), ghUser: ghUser(), decisions: readDecisions().filter((x) => x.status === 'open'), tickets: ticketsState() };
 }
 
 // How the page names every tree and session id it may show: "cbc-ditto 24" and which host it is on.
@@ -2176,7 +2183,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { items: await hostOf(cs).call('chat', { dir: cs.path, limit: Math.min(200, +url.searchParams.get('limit') || 60), file: cs.transcriptFile }).catch(() => []) });
   }
   if (req.method === 'GET' && url.pathname === '/api/journal') return send(res, 200, { entries: listJournal(), running: journalRunning, missing: missingDays(), enabled: !!settings.journalEnabled, hour: JOURNAL_HOUR });
-  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, serialState(url.searchParams.get('coarse') === '1', +url.searchParams.get('since') || 0, +url.searchParams.get('coarseSince') || 0));
+  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, serialState(url.searchParams.get('coarse') === '1', +url.searchParams.get('since') || 0, +url.searchParams.get('coarseSince') || 0, url.searchParams.get('prs') || ''));
   // One file of a drop, uploaded by the page: written to <tree>/.pebtree-drops/<batch>/<its path inside the drop>.
   if (req.method === 'POST' && url.pathname === '/api/drop-file') {
     if (req.headers['x-pebtree-token'] !== TOKEN) return send(res, 403, { error: 'token' });
@@ -4122,7 +4129,7 @@ document.addEventListener('keydown',function(e){if(e.target.id==='lockpass'&&e.k
 var LASTPING=0;['pointerdown','keydown','wheel','pointermove'].forEach(function(t){addEventListener(t,function(){if(LOCKED||Date.now()-LASTPING<30000)return;LASTPING=Date.now();act({op:'activity'})},{passive:true,capture:true})});
 // HIST: the last hour of chart points. The page asks only for points newer than the last one it holds.
 var HIST=[],CREAL=[];
-function refresh(force){var wc=needCoarse()&&(force||Date.now()-coarseAt>60000),hl=HIST.length?HIST[HIST.length-1].t:0,cl=wc&&CREAL.length?CREAL[CREAL.length-1].t:0,q=[wc?'coarse=1':'',hl?'since='+hl:'',cl?'coarseSince='+cl:''].filter(Boolean).join('&');return fetch('/api/state'+(q?'?'+q:'')).then(function(r){return r.json()}).then(function(d){if(d&&d.locked){showLock();return}if(LOCKED)hideLock();if(d.coarse){var cl2=CREAL.length?CREAL[CREAL.length-1].t:0,ccut=(d.at||Date.now())-86400000;CREAL=(d.coarseDelta?CREAL.concat(d.coarse.filter(function(p){return p.t>cl2})):d.coarse).filter(function(p){return p.t>=ccut});COARSE=d.coarseTail?CREAL.concat([d.coarseTail]):CREAL;coarseAt=Date.now()}if(d.history){var last=HIST.length?HIST[HIST.length-1].t:0,cut=(d.at||Date.now())-3600000;HIST=(d.histDelta?HIST.concat(d.history.filter(function(p){return p.t>last})):d.history).filter(function(p){return p.t>=cut});d.history=HIST}S=d;maybeReload(d.build);$('live').style.background='var(--ok)';$('liveText').textContent='live';if(!S.loading)dataRender()}).then(function(){FAILS=0},function(){FAILS++;var down=FAILS>=12;$('live').style.background=down?'var(--bad)':'var(--warn)';$('liveText').textContent=down?'pebtree is not running':'reconnecting…';if(!down)setTimeout(refresh,1000)})}
+function refresh(force){var wc=needCoarse()&&(force||Date.now()-coarseAt>60000),hl=HIST.length?HIST[HIST.length-1].t:0,cl=wc&&CREAL.length?CREAL[CREAL.length-1].t:0,q=[wc?'coarse=1':'',hl?'since='+hl:'',cl?'coarseSince='+cl:'',S&&S.prsRev&&S.prsAll?'prs='+S.prsRev:''].filter(Boolean).join('&');return fetch('/api/state'+(q?'?'+q:'')).then(function(r){return r.json()}).then(function(d){if(d&&d.locked){showLock();return}if(LOCKED)hideLock();if(d.coarse){var cl2=CREAL.length?CREAL[CREAL.length-1].t:0,ccut=(d.at||Date.now())-86400000;CREAL=(d.coarseDelta?CREAL.concat(d.coarse.filter(function(p){return p.t>cl2})):d.coarse).filter(function(p){return p.t>=ccut});COARSE=d.coarseTail?CREAL.concat([d.coarseTail]):CREAL;coarseAt=Date.now()}if(d.history){var last=HIST.length?HIST[HIST.length-1].t:0,cut=(d.at||Date.now())-3600000;HIST=(d.histDelta?HIST.concat(d.history.filter(function(p){return p.t>last})):d.history).filter(function(p){return p.t>=cut});d.history=HIST}if(d.prsRev&&!d.prsAll&&S&&S.prsRev===d.prsRev)d.prsAll=S.prsAll;S=d;maybeReload(d.build);$('live').style.background='var(--ok)';$('liveText').textContent='live';if(!S.loading)dataRender()}).then(function(){FAILS=0},function(){FAILS++;var down=FAILS>=12;$('live').style.background=down?'var(--bad)':'var(--warn)';$('liveText').textContent=down?'pebtree is not running':'reconnecting…';if(!down)setTimeout(refresh,1000)})}
 var FAILS=0;
 
 /* ---------- events ---------- */
@@ -4631,7 +4638,7 @@ function openTerm(host,session,label){if(location.hash!=='#terms')location.hash=
   loadXterm().then(function(){var k=host+'/'+session,t=TERM.tabs.find(function(x){return x.key===k});if(!t){t=newTerm(host,session,label||termLabel(host,session));TERM.tabs.push(t)}showTerm(k)},function(){toast('Could not load the terminal (xterm.js); see the pebtree log')})}
 var TERM_THEME={background:'#0a0a0a',foreground:'#f5f5f5',cursor:'#f5f5f5',selectionBackground:'rgba(255,255,255,.2)'};
 function newTerm(host,session,label,opt){opt=opt||{};var el=document.createElement('div');el.className='xt';(opt.parent||$('termhost')).appendChild(el);
-  var term=new Terminal({fontFamily:'ui-monospace,"SF Mono",Menlo,monospace',fontSize:opt.fontSize||13,scrollback:opt.scrollback||5000,cursorBlink:true,scrollback:5000,macOptionIsMeta:true,macOptionClickForcesSelection:true,allowProposedApi:true,linkHandler:{activate:function(e,u){if(/^https?:\/\//i.test(u))window.open(u,'_blank','noopener,noreferrer')}},theme:Object.assign({},TERM_THEME,opt.theme||{},opt.bg?{background:opt.bg}:{})});
+  var term=new Terminal({fontFamily:'ui-monospace,"SF Mono",Menlo,monospace',fontSize:opt.fontSize||13,scrollback:opt.scrollback||5000,cursorBlink:true,macOptionIsMeta:true,macOptionClickForcesSelection:true,allowProposedApi:true,linkHandler:{activate:function(e,u){if(/^https?:\/\//i.test(u))window.open(u,'_blank','noopener,noreferrer')}},theme:Object.assign({},TERM_THEME,opt.theme||{},opt.bg?{background:opt.bg}:{})});
   var fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(el);
   // tmux hands Claude's links over as plain text (OSC 8 links only pass with its hyperlinks feature): click opens them
   term.registerLinkProvider({provideLinks:function(y,cb){cb(termUrls(term,y))}});
