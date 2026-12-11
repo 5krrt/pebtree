@@ -3290,9 +3290,35 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wtile.dropl::before{left:0}.wtile.dropr::before{right:0}
 /* waiting on you for 10 minutes (its turn is done): a slow green breath, so it is not forgotten */
 .wtile.nudge::after{box-shadow:inset 0 0 0 2px var(--ok0),inset 0 0 42px rgba(155,224,107,.32);animation:wglow 4s ease-in-out infinite;will-change:opacity}
-/* stale: a plain terminal (no agent) with nothing in it for 10 minutes. Dimmed back, not hidden; hover or click it and it lights up again */
-.wtile.stale{opacity:.45;filter:saturate(.6) brightness(.85);box-shadow:inset 0 0 30px rgba(0,0,0,.55);transition:opacity .6s,filter .6s}
-.wtile.stale:hover,.wtile.stale.focus{opacity:1;filter:none}
+/* dormant: nothing happening for 10 minutes (a finished agent waiting on you, or a plain terminal gone quiet). The tile fades
+   to a solid card that says what the session is. Waiting ones sit in greens and teals, idle ones in blues and violets; each tile's
+   hue is nudged by its own key so neighbours differ, and each line of the card takes its own shade. Hover or focus to see the terminal. */
+.wcover{--h:140;position:absolute;inset:0;z-index:4;opacity:0;pointer-events:none;transition:opacity 1.4s ease;container-type:size;overflow:hidden;
+  background:radial-gradient(130% 110% at 18% 12%,hsl(var(--h) 48% 19%) 0%,hsl(var(--h) 52% 11%) 55%,hsl(calc(var(--h) + 18) 55% 7%) 100%);color:hsl(var(--h) 55% 86%);font-family:var(--wf)}
+.wtile.dormant .wcover{opacity:1}
+.wtile.dormant:hover .wcover,.wtile.dormant.focus .wcover,.wtile.dragging .wcover{opacity:0;transition-duration:.25s}
+.wtile::after{z-index:4}
+.wcv{position:absolute;inset:0;display:flex;flex-direction:column;gap:clamp(4px,2.2cqh,14px);padding:clamp(8px,4.5cqi,30px) clamp(10px,5.5cqi,40px);box-sizing:border-box}
+.wcs{display:flex;align-items:center;gap:.7em;flex:none;font:800 clamp(9px,2.6cqi,13px)/1 var(--wf);letter-spacing:.14em;text-transform:uppercase}
+.wcs .wcn{color:hsl(var(--h) 40% 62%)}
+.wcs .wcb{padding:.35em .7em;border-radius:2px;background:hsl(var(--h) 68% 64%);color:hsl(var(--h) 70% 9%);box-shadow:0 0 14px -2px hsl(var(--h) 70% 55% / .6)}
+.wcs .wca{color:hsl(calc(var(--h) - 28) 60% 74%);letter-spacing:.06em}
+.wct{flex:none;font:800 clamp(14px,7.5cqi,46px)/1.08 var(--wf);color:hsl(var(--h) 90% 92%);text-shadow:0 0 18px hsl(var(--h) 80% 60% / .35);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.wcw{flex:none;display:flex;flex-wrap:wrap;gap:.3em 1.1em;font:600 clamp(10px,3cqi,16px)/1.25 var(--wf)}
+.wcw span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.wcw .wcr{color:hsl(calc(var(--h) + 42) 75% 74%)}.wcw .wcr::before{content:'▣ ';opacity:.7}
+.wcw .wcg{color:hsl(calc(var(--h) - 42) 72% 76%)}.wcw .wcg::before{content:'⎇ ';opacity:.7}
+.wcw .wco{color:hsl(var(--h) 25% 70%)}
+.wcy{flex:none;font:400 clamp(10px,2.9cqi,15px)/1.35 var(--wf);color:hsl(calc(var(--h) + 75) 45% 84%);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.wcy b,.wcx b{font-weight:800;margin-right:.5em;color:hsl(calc(var(--h) + 75) 80% 72%)}
+.wcx{flex:1 1 auto;min-height:0;overflow:hidden;font:400 clamp(10px,2.8cqi,15px)/1.45 var(--wf);color:hsl(var(--h) 22% 78%);overflow-wrap:anywhere;-webkit-mask-image:linear-gradient(180deg,#000 65%,transparent);mask-image:linear-gradient(180deg,#000 65%,transparent)}
+.wcx b{color:hsl(var(--h) 70% 70%)}
+.wcp{flex:none;display:flex;flex-wrap:wrap;gap:6px}
+.wcp span{font:700 clamp(9px,2.5cqi,12.5px)/1 var(--wf);padding:.35em .6em;border-radius:2px;border:1px solid hsl(calc(var(--h) + 110) 70% 70% / .7);color:hsl(calc(var(--h) + 110) 80% 80%)}
+.wcp span.draft{border-style:dashed;opacity:.8}
+@container (max-height:170px){.wcx,.wcy,.wcp{display:none}}
+@container (max-height:110px){.wcw{display:none}.wct{-webkit-line-clamp:1}}
+@media (prefers-reduced-motion:reduce){.wcover{transition:none}}
 .whd{display:flex;align-items:center;gap:8px;padding:0 3px 0 0;font:400 11.5px/1 var(--wf);flex:none;height:22px;background:#2a1f0e;color:#e9cf9f;cursor:grab;white-space:nowrap;position:relative;overflow:hidden;transition:background-color .4s,color .4s}
 .whd .wix{align-self:stretch;display:grid;place-items:center;min-width:26px;padding:0 5px;background:rgba(0,0,0,.18);font-weight:700}
 .whd .wst{font-weight:800;display:inline-flex;align-items:center;margin-right:-2px}
@@ -4751,7 +4777,7 @@ if(window.ResizeObserver)new ResizeObserver(function(){var t=curTerm();if(t&&vie
 // Each tile is its own tmux client (as a Terminals tab is), so typing in one goes straight to that session.
 var WALL={tiles:[],font:+(lsGet('pebtree-wall-font')||11),sig:'',nth:{}};
 var WALL_ST={perm:{bg:'#360909',dot:'#FF5C5C',lb:'PERMISSION',ic:'⚠'},ask:{bg:'#331003',dot:'#FF6A1A',lb:'ASKING',ic:'?'},work:{bg:'#2b1d00',dot:'#FFB000',lb:'WORKING',ic:''},done:{bg:'#0f2210',dot:'#9BE06B',lb:'DONE',ic:'✓'},none:{bg:'#100b04',dot:'',lb:'',ic:''}};
-var WALL_STALE=600000; // after 10 minutes with nothing happening: a finished agent waiting on you pulses slowly, a plain terminal dims
+var WALL_STALE=600000; // after 10 minutes with nothing happening: a tile fades to a card saying what the session is (and a finished agent waiting on you pulses slowly)
 var WALL_THEME={foreground:'#FFDDA8',cursor:'#FFB347',cursorAccent:'#100b04',selectionBackground:'rgba(255,179,71,.3)'};
 function wallAll(){var out=[];(S.hosts||[]).forEach(function(h){(h.terms||[]).forEach(function(q){out.push({key:h.id+'/'+q.session,host:h.id,session:q.session,q:q,h:h})})});return out}
 function wallAgent(a){var x=termSess(a.host,a.session);return x&&x.claudeState!=='none'?'Claude':a.q&&a.q.agent==='codex'?'Codex':''}
@@ -4769,7 +4795,7 @@ function wallMove(k,to){var keys=WALL.tiles.map(function(t){return t.key}),i=key
   var t=WALL.tiles.find(function(q){return q.key===k});if(t)setTimeout(function(){t.term.focus()},0)}
 function wallSave(keys){lsSet('pebtree-wall',keys==null?null:JSON.stringify(keys));if(keys==null)try{localStorage.removeItem('pebtree-wall')}catch(e){}}
 function wallTile(a){var el=document.createElement('div');el.className='wtile';el.dataset.wk=a.key;
-  el.innerHTML='<div class="whd" data-wfocus="'+esc(a.key)+'"><span class="wix"></span><span class="wdot"></span><span class="wst"></span><b></b><span class="wsub"></span><button data-wzoom="'+esc(a.key)+'" data-tip="Zoom this one to the whole wall · double-click the bar · ⌘⇧↵">⤢</button><button data-wopen="'+esc(a.key)+'" data-tip="Open in Terminals">↗</button><button data-wdrop="'+esc(a.key)+'" data-tip="Take off the wall · the session keeps running">×</button></div><div class="wbody"></div>';
+  el.innerHTML='<div class="whd" data-wfocus="'+esc(a.key)+'"><span class="wix"></span><span class="wdot"></span><span class="wst"></span><b></b><span class="wsub"></span><button data-wzoom="'+esc(a.key)+'" data-tip="Zoom this one to the whole wall · double-click the bar · ⌘⇧↵">⤢</button><button data-wopen="'+esc(a.key)+'" data-tip="Open in Terminals">↗</button><button data-wdrop="'+esc(a.key)+'" data-tip="Take off the wall · the session keeps running">×</button></div><div class="wbody"></div><div class="wcover" aria-hidden="true"></div>';
   var t=newTerm(a.host,a.session,a.session,{parent:el.querySelector('.wbody'),fontSize:WALL.font,scrollback:1500,theme:WALL_THEME,bg:WALL_ST.none.bg});t.tile=el;t.st='';
   // you typing or pasting here (not onData: that also carries xterm's answers to tmux's queries on attach)
   // tmux's status bar is left out of a tile: the terminal is made that many rows taller than the tile shows, and
@@ -4855,8 +4881,9 @@ function paintWall(all){var n={perm:0,ask:0,work:0,done:0};
       what=st==='perm'&&x&&x.menu?wallWhat(x.menu):'',
       tip=(st==='ask'||st==='perm')&&x&&x.menu?x.menu.title+(x.menu.context?'\n\n'+x.menu.context.slice(0,600):''):'',hd=t.tile.querySelector('.whd');if(what)sub=what+' · '+sub;var h=c.lb+'\u0001'+lb+'\u0001'+sub+'\u0001'+tip;
     var sl=q.statusLines==null?1:q.statusLines,top=!!q.statusTop;if(a.q&&(sl!==t.sl||top!==t.st0)){t.sl=sl;t.st0=top;fitTerm(t)}
-    if(t.tile.classList.contains('stale')!==stale)t.tile.classList.toggle('stale',stale);
+    if(t.tile.classList.contains('dormant')!==(stale||nudge))t.tile.classList.toggle('dormant',stale||nudge);
     if(t.tile.classList.contains('nudge')!==nudge)t.tile.classList.toggle('nudge',nudge);
+    if(stale||nudge)wallCover(t,a,x,nudge,no,lb,last);
     if(hd._h!==h){hd._h=h;var ws=hd.querySelector('.wst');ws.innerHTML=c.lb?'<span class="wic">'+c.ic+'</span>':'';ws.title=c.lb.toLowerCase();ws.setAttribute('aria-label',c.lb.toLowerCase());hd.querySelector('b').textContent=lb;hd.querySelector('.wsub').textContent=sub;hd.title=tip||lb}});
   var el=$('c-wall'),need=n.perm+n.ask;if(el){el.textContent=need?String(need):'';el.classList.toggle('turn',!!need);el.classList.toggle('alarm',!!n.perm);el.dataset.tip=n.perm?n.perm+' waiting on your permission':need?need+' on the wall asking you something':''}
   if(view!=='wall')return;
@@ -4867,6 +4894,21 @@ function paintWall(all){var n={perm:0,ask:0,work:0,done:0};
     '<span class="wseg"><button data-wgroup="0" class="'+(wallByRepo()?'':'on')+'" data-tip="One grid, in the order you dragged them">grid</button><button data-wgroup="1" class="'+(wallByRepo()?'on':'')+'" data-tip="A column per repo: '+esc(wallColNames().concat(['Other']).join(' / '))+' · change them in the picker">by repo</button></span>'+(wallByRepo()?'<button data-wcolnew="1" data-tip="Add a column for another repo">+ column</button>':'')+
     '<button data-wfont="-1" data-tip="Smaller text">A−</button><button data-wfont="1" data-tip="Larger text">A+</button>'+(fs?'':'<button data-wmax="1" data-tip="'+(max?'Show the sidebar again':'Hide the sidebar')+'">'+(max?'sidebar':'hide sidebar')+'</button>')+
     '<button class="primary" data-wfs="1" data-tip="'+(fs?'Leave fullscreen · or hold Esc':'Fullscreen · ⌘⇧F. Esc still goes to the terminal; hold Esc to leave')+'">'+(fs?'exit fullscreen':'fullscreen')+'</button>'}
+// The card a dormant tile fades to: what the session is (topic, repo, branch), what you last asked, what the agent last said,
+// and its open PRs. Waiting on you: greens and teals; idle: blues and violets; the hue is nudged per tile so neighbours differ.
+function wallHue(key,waiting){var h=0;for(var i=0;i<key.length;i++)h=(h*31+key.charCodeAt(i))|0;return (waiting?150:232)+((h>>>0)%9-4)*9}
+function wallPlain(s){return String(s||'').replace(/\x60\x60\x60[\s\S]*?\x60\x60\x60/g,' ').replace(/^\s{0,3}(#{1,6}|[-*+]|\d+\.|>)\s+/gm,'').replace(/[*_\x60~]+/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\s+/g,' ').trim().slice(0,600)}
+function wallCover(t,a,x,waiting,no,lb,last){var q=a.q||{},you=x?String(x.lastUser||'').replace(/^\[Image[^\]]*\]\s*/,''):'',said=x?wallPlain(x.lastSay):'';
+  if(/^This session is being continued/.test(you))you='';you=wallPlain(you).slice(0,240);
+  var repo=wallRepo(a),br=x&&x.branch?branchLabel(x.branch):'',host=a.h&&!a.h.local?a.h.label:'',cmd=!x&&q.cmd&&!/^(zsh|bash|fish|sh|login|tmux)$/.test(q.cmd)?q.cmd:'',
+    prs=x?(x.prs||[]).filter(function(p){return p.state==='open'||p.state==='draft'}):[],who=wallAgent(a)||'Agent',
+    html='<div class="wcv"><div class="wcs"><span class="wcn">'+no+'</span><span class="wcb">'+(waiting?'waiting on you':'idle')+'</span><span class="wca">'+esc(ago(last).replace(' ago',''))+'</span></div>'+
+      '<div class="wct">'+esc(lb)+'</div>'+
+      '<div class="wcw">'+(repo?'<span class="wcr">'+esc(repo)+'</span>':'')+(br&&wallNorm(br)!==wallNorm(lb)?'<span class="wcg">'+esc(br)+'</span>':'')+(cmd?'<span class="wco">$ '+esc(cmd)+'</span>':'')+(host?'<span class="wco">@ '+esc(host)+'</span>':'')+'</div>'+
+      (you?'<div class="wcy"><b>You</b>'+esc(you)+'</div>':'')+(said?'<div class="wcx"><b>'+esc(who)+'</b>'+esc(said)+'</div>':'<div class="wcx"></div>')+
+      (prs.length?'<div class="wcp">'+prs.slice(0,4).map(function(p){return '<span class="'+(p.state==='draft'?'draft':'')+'">#'+p.number+(p.state==='draft'?' draft':' open')+'</span>'}).join('')+'</div>':'')+'</div>',
+    el=t.tile.querySelector('.wcover'),h=wallHue(t.key,waiting);
+  if(el._h!==html){el._h=html;el.innerHTML=html}if(el._hue!==h){el._hue=h;el.style.setProperty('--h',h)}}
 // Fullscreen takes the whole screen for the wall. Esc stays the terminal's (Claude and Codex use it to interrupt):
 // the keyboard lock keeps a tap of Esc in the page, and holding it leaves fullscreen, as Chrome says on entering.
 function wallMaxSync(){if(!WALL)return;if(view!=='wall')WALL.pseudo=false;document.body.classList.toggle('wallmax',!!lsGet('pebtree-wall-max')||((!!document.fullscreenElement||WALL.pseudo)&&view==='wall'))}
