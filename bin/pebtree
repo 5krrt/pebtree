@@ -79,7 +79,7 @@ function writeMaxTrees(n) {
   fs.writeFileSync(TREEHOUSE_CONFIG, text);
 }
 
-const DEFAULT_SETTINGS = { autoStopIdleMinutes: 0, serverBudget: 3, journalEnabled: true, journalLastRun: '' };
+const DEFAULT_SETTINGS = { autoStopIdleMinutes: 0, autoCloseClearedMinutes: 5, serverBudget: 3, journalEnabled: true, journalLastRun: '' };
 let settings = { ...DEFAULT_SETTINGS, ...readJson(SETTINGS_FILE, {}) };
 let customTitles = readJson(TITLES_FILE, {});
 let uiPrefs = readJson(UI_FILE, {});
@@ -1005,6 +1005,14 @@ function transcriptInfo(dir, only, slug) {
     }
     // the file's mtime moves on metadata writes too, so prefer the last real message
     if (lastTs) info.lastActive = lastTs;
+    // cleared: a conversation holding nothing but `/clear` (its caveat, command and empty output), with no reply and
+    // nothing asked since. Claude Code starts a new file on /clear, so a real one is a few KB.
+    info.cleared = size < 64000 && txt.includes('<command-name>/clear</command-name>') && lines.every((l) => {
+      let j; try { j = JSON.parse(l); } catch { return true; }
+      if (j.type === 'assistant') return false;
+      const c = j.message && j.message.content;
+      return j.type !== 'user' || (typeof c === 'string' && c.startsWith('<'));
+    });
   } catch { /* unreadable transcript: show mtime only */ }
   return info;
 }
@@ -1259,7 +1267,7 @@ async function closePreview(tree) {
   if (sess && !h.local && !procs.length) procs.push({ id: sess.pid, kind: 'claude', label: `Claude session on ${h.label}`, memMB: Math.round(sess.memMB) });
   return { ok: true, tree, host: h.id, hostLabel: h.label, pool: isPool, path: t.path, branch: info.branch, ahead: info.ahead, changes: info.changes, ttys: sess && sess.tty ? [sess.tmuxSession || sess.ttyName] : [], shared: [], procs, claudeTty: sess && sess.tty, hostsDashboardSession: h.local && process.cwd().startsWith(t.path) };
 }
-async function closeTree(tree, discard) {
+async function closeTree(tree, discard, why) {
   const pv = await closePreview(tree);
   if (!pv.ok) return pv;
   if (pv.changes.length && !discard) return { ok: false, error: `${pv.changes.length} uncommitted change(s) would be discarded` };
@@ -1268,7 +1276,7 @@ async function closeTree(tree, discard) {
   const r = await h.call('close', { path: pv.path, discard: !!discard, ...(sess ? targetOf(sess) || {} : {}) }, 120000);
   if (!r.ok) return r;
   transcriptCache.delete(pv.path);
-  logAction({ op: 'close-tree', tree, label: `${pv.branch}${pv.changes.length ? `, discarded ${pv.changes.length} change(s)` : ''}` });
+  logAction({ op: 'close-tree', tree, label: `${pv.branch}${pv.changes.length ? `, discarded ${pv.changes.length} change(s)` : ''}${why ? ` (${why})` : ''}` });
   return r;
 }
 
@@ -1367,7 +1375,7 @@ function sessionChanged(tree, dir) {
   const tr = transcriptInfoCached(dir, sess && sess.transcriptFile, t && t.slug);
   if (!tr || !sess) return;
   if (t) t.transcript = tr;
-  const fields = { ask: tr.ask || null, lastSay: tr.lastSay, lastUser: tr.lastUser, lastUserAt: tr.lastUserAt, lastActive: tr.lastActive, pending: pendingFor(tree, tr, sess.claudeState),
+  const fields = { ask: tr.ask || null, lastSay: tr.lastSay, lastUser: tr.lastUser, lastUserAt: tr.lastUserAt, lastActive: tr.lastActive, cleared: !!tr.cleared, pending: pendingFor(tree, tr, sess.claudeState),
     prs: treePrNums({ ...t, transcript: tr }).map((n) => prFor(t && t.slug, n)) };
   Object.assign(sess, fields);
   push({ type: 'session', tree, fields });
@@ -1547,7 +1555,7 @@ function sessionOf(h, id, s, t, svcs, now) {
     status: t.status, path: s ? s.cwd : t.path, transcriptFile: s ? s.transcriptFile : null, subagents: s ? s.subagents : [], tty: s && s.term ? s.pane || s.tty : null, remote: !!(s && /--remote-control\b/.test(s.args)),
     branch: t.branch, dirty: t.dirty, ahead: t.ahead,
     ask: tr ? tr.ask || null : null, menu: menus.get(id) || null, prompt: (PROMPTS.get(id) || {}).text || '',
-    claudeState, ...pickTitle(s && { id: `${h.id}:${s.pid}`, tabName: s.tabName, tabSince: s.tabSince, name: s.name }, title), lastActive, lastSay: tr ? tr.lastSay : '', lastUser: tr ? tr.lastUser : '', lastUserAt: tr ? tr.lastUserAt : 0,
+    claudeState, ...pickTitle(s && { id: `${h.id}:${s.pid}`, tabName: s.tabName, tabSince: s.tabSince, name: s.name }, title), lastActive, lastSay: tr ? tr.lastSay : '', lastUser: tr ? tr.lastUser : '', lastUserAt: tr ? tr.lastUserAt : 0, cleared: !!(tr && tr.cleared),
     memMB: svcs.length ? svcs.reduce((a, v) => a + v.memMB, 0) : s ? s.memMB : 0, cpu: svcs.length ? svcs.reduce((a, v) => a + v.cpu, 0) : s ? s.cpu : 0,
     services: svcs.slice().sort((a, b) => b.memMB - a.memMB).map(publicService), task, sims: sims.filter((x) => x.tree === id), drops: t.drops || [], upstream: t.upstream && t.branch && t.upstream.endsWith('/' + t.branch) ? t.upstream : '', repoUrl: t.slug ? `https://github.com/${t.slug}` : '',
     prs: treePrNums(t).map((n) => prFor(t.slug, n)),
@@ -1622,6 +1630,7 @@ async function refreshFast() {
   setImmediate(() => push({ type: 'state' }));
   state = { at: now, sys, sessions, services, trees, pool: { max: maxTrees || null, inUse, total: trees.length }, board: slow.board };
   await autoReap();
+  autoCloseCleared().catch(() => { /* tried again next refresh */ });
 }
 
 function publicService(s) {
@@ -1684,6 +1693,29 @@ async function autoReap() {
       await stopService(s.id, `auto: tree idle over ${mins} min`);
     }
   } finally { reaping = false; }
+}
+
+// A pool tree whose session was /clear'd and has sat with nothing asked since is done with: Close tree it (stop
+// Claude, close its terminal, return the worktree). Never with uncommitted changes, or commits on a detached HEAD
+// that returning would drop; one it would not close is not looked at again until the session changes.
+let closingCleared = false;
+const clearedSkip = new Map();
+async function autoCloseCleared() {
+  const mins = Number(settings.autoCloseClearedMinutes) || 0;
+  if (!mins || closingCleared || !state) return;
+  const due = state.sessions.filter((s) => s.cleared && /^\d+$/.test(s.slot) && s.claudeState !== 'working' && !s.ask && !s.menu && !s.prompt
+    && idleMinutes(s.tree) >= mins && clearedSkip.get(s.tree) !== s.lastActive);
+  if (!due.length) return;
+  closingCleared = true;
+  try {
+    for (const s of due) {
+      const pv = await closePreview(s.tree);
+      const why = !pv.ok ? pv.error : pv.changes.length ? 'uncommitted changes' : pv.hostsDashboardSession ? 'runs the dashboard'
+        : pv.branch === '(detached)' && pv.ahead ? 'commits on a detached HEAD' : '';
+      const r = why ? { ok: false, error: why } : await closeTree(s.tree, false, `auto: cleared, idle over ${mins} min`);
+      if (!r.ok) { clearedSkip.set(s.tree, s.lastActive); logAction({ op: 'close-tree', tree: s.tree, label: `kept cleared session open: ${r.error}` }); }
+    }
+  } finally { closingCleared = false; }
 }
 
 // ---------- proof ----------
@@ -2444,9 +2476,10 @@ end tell`;
       }
       if (a.op === 'settings') {
         settings = { ...settings, autoStopIdleMinutes: Math.max(0, +a.autoStopIdleMinutes || 0), serverBudget: Math.max(0, +a.serverBudget || 0) };
+        if (a.autoCloseClearedMinutes != null) settings.autoCloseClearedMinutes = Math.max(0, +a.autoCloseClearedMinutes || 0);
         fs.mkdirSync(CONF_DIR, { recursive: true });
         fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
-        logAction({ op: 'settings', label: `auto-stop idle ${settings.autoStopIdleMinutes || 'off'} min, budget ${settings.serverBudget}` });
+        logAction({ op: 'settings', label: `auto-stop idle ${settings.autoStopIdleMinutes || 'off'} min, close cleared ${settings.autoCloseClearedMinutes || 'off'} min, budget ${settings.serverBudget}` });
         return send(res, 200, { ok: true, settings });
       }
       return send(res, 400, { error: 'unknown op' });
@@ -4100,8 +4133,9 @@ function renderSettings(){
   var box=$('settings');if(box.querySelector('input:focus'))return;var st=S.settings,p=S.pool; 
   $H('settings').html=
     '<div class="panel form"><div class="fhead"><b>Tree pool</b><p>How many worktrees treehouse may hand out.</p></div>'+maxTreesForm(p)+'<div class="ffoot"><button class="primary" data-savemax="1">Save</button></div></div>'+
-    '<div class="panel form"><div class="fhead"><b>Dev servers</b><p>Keeps Next and Metro from eating your memory. Claude sessions are never stopped.</p></div>'+
+    '<div class="panel form"><div class="fhead"><b>Idle cleanup</b><p>Keeps Next and Metro from eating your memory, and closes sessions you have cleared and left.</p></div>'+
       field('Auto-stop when the tree is idle','Stops a tree\'s Next and Metro servers once its session has been idle this long. 0 turns it off.','<input type="number" id="autoMin" min="0" value="'+st.autoStopIdleMinutes+'"><span class="unit">min</span>')+
+      field('Close cleared sessions','Closes a tree whose session was /clear\'d and has had nothing asked since, once it has sat this long: stops Claude, closes its terminal and returns the worktree. Trees with uncommitted changes stay open. 0 turns it off.','<input type="number" id="clrMin" min="0" value="'+(st.autoCloseClearedMinutes||0)+'"><span class="unit">min</span>')+
       field('Warn above','Shows a warning when more dev servers than this are running.','<input type="number" id="budget" min="0" value="'+st.serverBudget+'"><span class="unit">servers</span>')+
       '<div class="ffoot"><button class="primary" id="save">Save</button></div></div>'+
     '<div class="panel form"><div class="fhead"><b>Appearance</b><p>Pebtree is always dark. Pick the type it is set in.</p></div>'+field('Font','Applies instantly. Numbers use the paired mono font.','<div class="fontgrid">'+Object.keys(FONTS).map(function(k){var f=FONTS[k],on=(lsGet('treehouse-font')||'stacked')===k;return '<button class="fontopt'+(on?' on':'')+'" data-font="'+k+'"><span class="fs" style="font-family:'+esc(f.sans)+'">pebtree</span><span class="fm" style="font-family:'+esc(f.mono)+'">23.0 GB · 1h · :8081</span><span class="fl">'+f.label+'</span></button>'}).join('')+'</div>')+'</div>'+
@@ -4225,7 +4259,7 @@ document.addEventListener('click',function(e){
   if(b.dataset.copyj){navigator.clipboard.writeText(JOURNAL.entries[+b.dataset.copyj].text).then(function(){toast('Copied')});return}
   if(b.dataset.savemax){var inp=b.closest('.panel').querySelector('input.maxtrees');act({op:'max-trees',value:+inp.value}).then(function(r){b.blur();if(r.ok)toast('Max trees set to '+r.max);else alertBox(r.error);refresh()});return}
   if(b.dataset.cleanup)return cleanup(b.dataset.cleanup);
-  if(b.id==='save'){act({op:'settings',autoStopIdleMinutes:+$('autoMin').value,serverBudget:+$('budget').value}).then(function(r){b.blur();toast(r.ok?'Saved':'Failed');refresh()})}
+  if(b.id==='save'){act({op:'settings',autoStopIdleMinutes:+$('autoMin').value,autoCloseClearedMinutes:+$('clrMin').value,serverBudget:+$('budget').value}).then(function(r){b.blur();toast(r.ok?'Saved':'Failed');refresh()})}
 });
 function alertBox(msg){$('dlgBody').innerHTML='<h3 style="margin:0 0 10px;color:var(--bad)">Not changed</h3><p>'+esc(msg)+'</p><div class="row" style="justify-content:flex-end"><button id="dlgCancel">OK</button></div>';$('dlg').showModal();$('dlgCancel').onclick=function(){$('dlg').close()}}
 // ---- tooltips: shown immediately, positioned above (or below) the element
