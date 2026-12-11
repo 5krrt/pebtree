@@ -3303,20 +3303,16 @@ body.wallv .content{background:radial-gradient(120% 90% at 50% 40%,#140e05 0%,#0
 .wcs .wcn{color:hsl(var(--h) 40% 62%)}
 .wcs .wcb{padding:.35em .7em;border-radius:2px;background:hsl(var(--h) 68% 64%);color:hsl(var(--h) 70% 9%);box-shadow:0 0 14px -2px hsl(var(--h) 70% 55% / .6)}
 .wcs .wca{color:hsl(calc(var(--h) - 28) 60% 74%);letter-spacing:.06em}
-.wct{flex:none;font:800 clamp(14px,7.5cqi,46px)/1.08 var(--wf);color:hsl(var(--h) 90% 92%);text-shadow:0 0 18px hsl(var(--h) 80% 60% / .35);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.wct{flex:none;font:800 clamp(14px,7.5cqi,46px)/1.08 var(--wf);color:hsl(var(--h) 90% 92%);text-shadow:0 0 18px hsl(var(--h) 80% 60% / .35);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere}
 .wcw{flex:none;display:flex;flex-wrap:wrap;gap:.3em 1.1em;font:600 clamp(10px,3cqi,16px)/1.25 var(--wf)}
 .wcw span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .wcw .wcr{color:hsl(calc(var(--h) + 42) 75% 74%)}.wcw .wcr::before{content:'▣ ';opacity:.7}
 .wcw .wcg{color:hsl(calc(var(--h) - 42) 72% 76%)}.wcw .wcg::before{content:'⎇ ';opacity:.7}
 .wcw .wco{color:hsl(var(--h) 25% 70%)}
-.wcy{flex:none;font:400 clamp(10px,2.9cqi,15px)/1.35 var(--wf);color:hsl(calc(var(--h) + 75) 45% 84%);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
-.wcy b,.wcx b{font-weight:800;margin-right:.5em;color:hsl(calc(var(--h) + 75) 80% 72%)}
-.wcx{flex:1 1 auto;min-height:0;overflow:hidden;font:400 clamp(10px,2.8cqi,15px)/1.45 var(--wf);color:hsl(var(--h) 22% 78%);overflow-wrap:anywhere;-webkit-mask-image:linear-gradient(180deg,#000 65%,transparent);mask-image:linear-gradient(180deg,#000 65%,transparent)}
-.wcx b{color:hsl(var(--h) 70% 70%)}
-.wcp{flex:none;display:flex;flex-wrap:wrap;gap:6px}
+.wcp{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .wcp span{font:700 clamp(9px,2.5cqi,12.5px)/1 var(--wf);padding:.35em .6em;border-radius:2px;border:1px solid hsl(calc(var(--h) + 110) 70% 70% / .7);color:hsl(calc(var(--h) + 110) 80% 80%)}
 .wcp span.draft{border-style:dashed;opacity:.8}
-@container (max-height:170px){.wcx,.wcy,.wcp{display:none}}
+@container (max-height:150px){.wcp{display:none}}
 @container (max-height:110px){.wcw{display:none}.wct{-webkit-line-clamp:1}}
 @media (prefers-reduced-motion:reduce){.wcover{transition:none}}
 .whd{display:flex;align-items:center;gap:8px;padding:0 3px 0 0;font:400 11.5px/1 var(--wf);flex:none;height:22px;background:#2a1f0e;color:#e9cf9f;cursor:grab;white-space:nowrap;position:relative;overflow:hidden;transition:background-color .4s,color .4s}
@@ -4894,18 +4890,14 @@ function paintWall(all){var n={perm:0,ask:0,work:0,done:0};
     '<span class="wseg"><button data-wgroup="0" class="'+(wallByRepo()?'':'on')+'" data-tip="One grid, in the order you dragged them">grid</button><button data-wgroup="1" class="'+(wallByRepo()?'on':'')+'" data-tip="A column per repo: '+esc(wallColNames().concat(['Other']).join(' / '))+' · change them in the picker">by repo</button></span>'+(wallByRepo()?'<button data-wcolnew="1" data-tip="Add a column for another repo">+ column</button>':'')+
     '<button data-wfont="-1" data-tip="Smaller text">A−</button><button data-wfont="1" data-tip="Larger text">A+</button>'+(fs?'':'<button data-wmax="1" data-tip="'+(max?'Show the sidebar again':'Hide the sidebar')+'">'+(max?'sidebar':'hide sidebar')+'</button>')+
     '<button class="primary" data-wfs="1" data-tip="'+(fs?'Leave fullscreen · or hold Esc':'Fullscreen · ⌘⇧F. Esc still goes to the terminal; hold Esc to leave')+'">'+(fs?'exit fullscreen':'fullscreen')+'</button>'}
-// The card a dormant tile fades to: what the session is (topic, repo, branch), what you last asked, what the agent last said,
-// and its open PRs. Waiting on you: greens and teals; idle: blues and violets; the hue is nudged per tile so neighbours differ.
+// The card a dormant tile fades to: what the session is (topic, repo, branch) and its open PRs. Waiting on you: greens and teals; idle: blues and violets; the hue is nudged per tile so neighbours differ.
 function wallHue(key,waiting){var h=0;for(var i=0;i<key.length;i++)h=(h*31+key.charCodeAt(i))|0;return (waiting?150:232)+((h>>>0)%9-4)*9}
-function wallPlain(s){return String(s||'').replace(/\x60\x60\x60[\s\S]*?\x60\x60\x60/g,' ').replace(/^\s{0,3}(#{1,6}|[-*+]|\d+\.|>)\s+/gm,'').replace(/[*_\x60~]+/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\s+/g,' ').trim().slice(0,600)}
-function wallCover(t,a,x,waiting,no,lb,last){var q=a.q||{},you=x?String(x.lastUser||'').replace(/^\[Image[^\]]*\]\s*/,''):'',said=x?wallPlain(x.lastSay):'';
-  if(/^This session is being continued/.test(you))you='';you=wallPlain(you).slice(0,240);
+function wallCover(t,a,x,waiting,no,lb,last){var q=a.q||{};
   var repo=wallRepo(a),br=x&&x.branch?branchLabel(x.branch):'',host=a.h&&!a.h.local?a.h.label:'',cmd=!x&&q.cmd&&!/^(zsh|bash|fish|sh|login|tmux)$/.test(q.cmd)?q.cmd:'',
-    prs=x?(x.prs||[]).filter(function(p){return p.state==='open'||p.state==='draft'}):[],who=wallAgent(a)||'Agent',
+    prs=x?(x.prs||[]).filter(function(p){return p.state==='open'||p.state==='draft'}):[],
     html='<div class="wcv"><div class="wcs"><span class="wcn">'+no+'</span><span class="wcb">'+(waiting?'waiting on you':'idle')+'</span><span class="wca">'+esc(ago(last).replace(' ago',''))+'</span></div>'+
       '<div class="wct">'+esc(lb)+'</div>'+
       '<div class="wcw">'+(repo?'<span class="wcr">'+esc(repo)+'</span>':'')+(br&&wallNorm(br)!==wallNorm(lb)?'<span class="wcg">'+esc(br)+'</span>':'')+(cmd?'<span class="wco">$ '+esc(cmd)+'</span>':'')+(host?'<span class="wco">@ '+esc(host)+'</span>':'')+'</div>'+
-      (you?'<div class="wcy"><b>You</b>'+esc(you)+'</div>':'')+(said?'<div class="wcx"><b>'+esc(who)+'</b>'+esc(said)+'</div>':'<div class="wcx"></div>')+
       (prs.length?'<div class="wcp">'+prs.slice(0,4).map(function(p){return '<span class="'+(p.state==='draft'?'draft':'')+'">#'+p.number+(p.state==='draft'?' draft':' open')+'</span>'}).join('')+'</div>':'')+'</div>',
     el=t.tile.querySelector('.wcover'),h=wallHue(t.key,waiting);
   if(el._h!==html){el._h=html;el.innerHTML=html}if(el._hue!==h){el._hue=h;el.style.setProperty('--h',h)}}
