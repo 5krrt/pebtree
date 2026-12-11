@@ -3518,10 +3518,12 @@ function sessState(x){var stale=x.claudeState==='waiting'&&Date.now()-x.lastActi
 // judged by free memory and by how fast swap is read back (MB/s), not by how much sits in swap: cold swap costs nothing
 function pressure(){var s=S.sys,r=s.swapInMBs||0;return (s.freePct<15||r>=25)?['bad','under heavy pressure']:(s.freePct<35||r>=5)?['warn','under pressure']:['ok','healthy']}
 
+// The banner is for when the Mac is actually struggling. A few MB/s of swap-in is background noise on an SSD, so it waits
+// for the heavy-pressure rate; the Memory and Swap tiles still show the milder level.
 function renderAlert(){
   var s=S.sys,r=s.swapInMBs||0,servers=S.servers.filter(function(x){return x.kind==='next'||x.kind==='metro'}),orph=S.servers.filter(function(x){return x.orphan}),msgs=[];
   var devMB=S.servers.reduce(function(a,x){return a+x.memMB},0),apps=(s.apps||[]).slice(0,3);
-  if(r>=5||s.freePct<15)msgs.push((r>=5?'<b>Your Mac is swapping</b>, reading '+Math.round(r)+' MB/s back from disk.':'<b>Memory is nearly full</b> ('+s.freePct+'% free).')+(apps.length?' Most memory: '+apps.map(function(a){return esc(a.name)+' '+gb(a.memMB)}).join(' · ')+'.':'')+(devMB>=100?' Dev processes use '+gb(devMB)+'.':''));
+  if(r>=25||s.freePct<15)msgs.push((r>=25?'<b>Your Mac is swapping</b>, reading '+Math.round(r)+' MB/s back from disk.':'<b>Memory is nearly full</b> ('+s.freePct+'% free).')+(apps.length?' Most memory: '+apps.map(function(a){return esc(a.name)+' '+gb(a.memMB)}).join(' · ')+'.':'')+(devMB>=100?' Dev processes use '+gb(devMB)+'.':''));
   if(S.settings.serverBudget&&servers.length>S.settings.serverBudget)msgs.push('<b>'+servers.length+' dev servers running</b>, over your budget of '+S.settings.serverBudget+'.');
   if(S.pool&&S.pool.max&&S.pool.inUse>=S.pool.max)msgs.push('<b>Tree pool is full</b> ('+S.pool.inUse+' of '+S.pool.max+'). The next new session cannot get a tree.');
   if(orph.length)msgs.push('<b>'+orph.length+' orphaned process group'+(orph.length>1?'s':'')+'</b> ('+gb(orph.reduce(function(a,x){return a+x.memMB},0))+') whose terminal is gone.');
