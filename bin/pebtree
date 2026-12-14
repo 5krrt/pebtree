@@ -1555,7 +1555,7 @@ function sessionOf(h, id, s, t, svcs, now) {
     status: t.status, path: s ? s.cwd : t.path, transcriptFile: s ? s.transcriptFile : null, subagents: s ? s.subagents : [], tty: s && s.term ? s.pane || s.tty : null, remote: !!(s && /--remote-control\b/.test(s.args)),
     branch: t.branch, dirty: t.dirty, ahead: t.ahead,
     ask: tr ? tr.ask || null : null, menu: menus.get(id) || null, prompt: (PROMPTS.get(id) || {}).text || '',
-    claudeState, ...pickTitle(s && { id: `${h.id}:${s.pid}`, tabName: s.tabName, tabSince: s.tabSince, name: s.name }, title), lastActive, lastSay: tr ? tr.lastSay : '', lastUser: tr ? tr.lastUser : '', lastUserAt: tr ? tr.lastUserAt : 0, cleared: !!(tr && tr.cleared),
+    claudeState, ...pickTitle(s && { id: `${h.id}:${s.pid}`, tabName: s.tabName, tabSince: s.tabSince, name: s.name }, title), lastActive, lastSay: tr ? tr.lastSay : '', lastUser: tr ? tr.lastUser : '', lastUserAt: tr ? tr.lastUserAt : 0, cleared: !!(tr && tr.cleared), startedAt: s && s.age != null ? now - s.age * 1000 : 0,
     memMB: svcs.length ? svcs.reduce((a, v) => a + v.memMB, 0) : s ? s.memMB : 0, cpu: svcs.length ? svcs.reduce((a, v) => a + v.cpu, 0) : s ? s.cpu : 0,
     services: svcs.slice().sort((a, b) => b.memMB - a.memMB).map(publicService), task, sims: sims.filter((x) => x.tree === id), drops: t.drops || [], upstream: t.upstream && t.branch && t.upstream.endsWith('/' + t.branch) ? t.upstream : '', repoUrl: t.slug ? `https://github.com/${t.slug}` : '',
     prs: treePrNums(t).map((n) => prFor(t.slug, n)),
@@ -1704,7 +1704,10 @@ async function autoCloseCleared() {
   const mins = Number(settings.autoCloseClearedMinutes) || 0;
   if (!mins || closingCleared || !state) return;
   const due = state.sessions.filter((s) => s.cleared && /^\d+$/.test(s.slot) && s.claudeState !== 'working' && !s.ask && !s.menu && !s.prompt
-    && idleMinutes(s.tree) >= mins && clearedSkip.get(s.tree) !== s.lastActive);
+    && idleMinutes(s.tree) >= mins && clearedSkip.get(s.tree) !== s.lastActive
+    // the /clear must be this Claude's own: a new session in a reused slot shows that slot's last transcript until it
+    // writes one, and an old /clear'd one there would close the session seconds after it started
+    && s.startedAt && s.lastActive >= s.startedAt - 60000);
   if (!due.length) return;
   closingCleared = true;
   try {
