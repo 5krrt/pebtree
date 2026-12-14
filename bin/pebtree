@@ -130,10 +130,13 @@ function parseMem(s) {
   return m[2] === 'G' ? v * 1024 : m[2] === 'M' ? v : m[2] === 'K' ? v / 1024 : v / 1048576;
 }
 
+// 0 when unknown. Linux ps can show a process it caught mid-exec as running for a million years
+// ("441077234-00:18:08"): anything longer than the host has been up is that, not an age.
 function etimeSeconds(e) {
   const m = String(e).trim().match(/^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/);
   if (!m) return 0;
-  return (+(m[1] || 0)) * 86400 + (+(m[2] || 0)) * 3600 + (+m[3]) * 60 + (+m[4]);
+  const sec = (+(m[1] || 0)) * 86400 + (+(m[2] || 0)) * 3600 + (+m[3]) * 60 + (+m[4]);
+  return sec > os.uptime() + 60 ? 0 : sec;
 }
 
 async function readProcesses() {
@@ -519,7 +522,7 @@ async function scanHost(pre = {}) {
     const tr = transcriptInfoCached(cwd, tfile, git && git.slug);
     const m = cwd.match(POOL_RE);
     const s = {
-      pid: p.pid, cwd, top, tty: p.tty, args: p.args, memMB: p.rssMB, cpu: p.cpu, age: p.age,
+      pid: p.pid, cwd, top, tty: p.tty, args: p.args, memMB: p.rssMB, cpu: p.cpu, age: p.age, started: p.age ? Date.now() - p.age * 1000 : 0,
       status: (rec && rec.status) || '', name: rec && rec.nameSource !== 'derived' ? rec.name || '' : '',
       term: pane ? 'tmux' : iterm ? 'iterm' : '', pane: pane ? pane.pane : '', session: pane ? pane.session : '', attached: pane ? pane.attached : 0,
       title: pane ? pane.title : iterm ? titles.get(p.tty) : '', tabName: iterm ? tabNames.get(p.tty) || '' : '', tabSince: iterm ? (TABSEEN.get(p.tty) || {}).since || 0 : 0,
@@ -1369,13 +1372,17 @@ function watchTree(tree, dir) {
     watchers.set(proj, w);
   } catch { /* no watch: the 4s loop still catches it */ }
 }
+// A session counts as cleared only by a transcript written since its Claude started. Until a new Claude writes its
+// own file (on its first message) the tree's newest transcript is shown, and in a freshly leased worktree that is
+// the last tenant's: if they /clear'd and left, the new session would look cleared and idle for hours.
+const clearedFor = (tr, started) => !!(tr && tr.cleared && started && tr.lastActive >= started - 2000);
 function sessionChanged(tree, dir) {
   const sess = state && state.sessions.find((x) => x.tree === tree);
   const t = slow.trees.get(tree);
   const tr = transcriptInfoCached(dir, sess && sess.transcriptFile, t && t.slug);
   if (!tr || !sess) return;
   if (t) t.transcript = tr;
-  const fields = { ask: tr.ask || null, lastSay: tr.lastSay, lastUser: tr.lastUser, lastUserAt: tr.lastUserAt, lastActive: tr.lastActive, cleared: !!tr.cleared, pending: pendingFor(tree, tr, sess.claudeState),
+  const fields = { ask: tr.ask || null, lastSay: tr.lastSay, lastUser: tr.lastUser, lastUserAt: tr.lastUserAt, lastActive: tr.lastActive, cleared: clearedFor(tr, sess.started), pending: pendingFor(tree, tr, sess.claudeState),
     prs: treePrNums({ ...t, transcript: tr }).map((n) => prFor(t && t.slug, n)) };
   Object.assign(sess, fields);
   push({ type: 'session', tree, fields });
@@ -1555,7 +1562,7 @@ function sessionOf(h, id, s, t, svcs, now) {
     status: t.status, path: s ? s.cwd : t.path, transcriptFile: s ? s.transcriptFile : null, subagents: s ? s.subagents : [], tty: s && s.term ? s.pane || s.tty : null, remote: !!(s && /--remote-control\b/.test(s.args)),
     branch: t.branch, dirty: t.dirty, ahead: t.ahead,
     ask: tr ? tr.ask || null : null, menu: menus.get(id) || null, prompt: (PROMPTS.get(id) || {}).text || '',
-    claudeState, ...pickTitle(s && { id: `${h.id}:${s.pid}`, tabName: s.tabName, tabSince: s.tabSince, name: s.name }, title), lastActive, lastSay: tr ? tr.lastSay : '', lastUser: tr ? tr.lastUser : '', lastUserAt: tr ? tr.lastUserAt : 0, cleared: !!(tr && tr.cleared), startedAt: s && s.age != null ? now - s.age * 1000 : 0,
+    claudeState, ...pickTitle(s && { id: `${h.id}:${s.pid}`, tabName: s.tabName, tabSince: s.tabSince, name: s.name }, title), lastActive, lastSay: tr ? tr.lastSay : '', lastUser: tr ? tr.lastUser : '', lastUserAt: tr ? tr.lastUserAt : 0, cleared: clearedFor(tr, s && s.started), started: s ? s.started || 0 : 0,
     memMB: svcs.length ? svcs.reduce((a, v) => a + v.memMB, 0) : s ? s.memMB : 0, cpu: svcs.length ? svcs.reduce((a, v) => a + v.cpu, 0) : s ? s.cpu : 0,
     services: svcs.slice().sort((a, b) => b.memMB - a.memMB).map(publicService), task, sims: sims.filter((x) => x.tree === id), drops: t.drops || [], upstream: t.upstream && t.branch && t.upstream.endsWith('/' + t.branch) ? t.upstream : '', repoUrl: t.slug ? `https://github.com/${t.slug}` : '',
     prs: treePrNums(t).map((n) => prFor(t.slug, n)),
@@ -1704,10 +1711,7 @@ async function autoCloseCleared() {
   const mins = Number(settings.autoCloseClearedMinutes) || 0;
   if (!mins || closingCleared || !state) return;
   const due = state.sessions.filter((s) => s.cleared && /^\d+$/.test(s.slot) && s.claudeState !== 'working' && !s.ask && !s.menu && !s.prompt
-    && idleMinutes(s.tree) >= mins && clearedSkip.get(s.tree) !== s.lastActive
-    // the /clear must be this Claude's own: a new session in a reused slot shows that slot's last transcript until it
-    // writes one, and an old /clear'd one there would close the session seconds after it started
-    && s.startedAt && s.lastActive >= s.startedAt - 60000);
+    && idleMinutes(s.tree) >= mins && clearedSkip.get(s.tree) !== s.lastActive);
   if (!due.length) return;
   closingCleared = true;
   try {
