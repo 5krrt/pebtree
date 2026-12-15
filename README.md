@@ -29,7 +29,7 @@ This branch follows Claude Code sessions on this Mac **and on other machines ove
 - **Sessions live in tmux, on their host.** A dropped ssh connection, a sleeping laptop or a closed browser tab never ends one.
 - **Terminals page.** Every tmux session on every host, attached right in the page (xterm.js); tabs reattach on their own after a
   drop. Closing a tab only detaches.
-- **New session** (⌘N, or a preset): Claude in a fresh treehouse worktree (what `tw` did), Claude or Codex in a checkout, or a shell,
+- **New session** (or a preset): Claude in a fresh treehouse worktree (what `tw` did), Claude or Codex in a checkout, or a shell,
   on any host. `pebtree new <preset>` does the same from a terminal and attaches it there.
 - **Where you left off.** A worktree you still hold with nothing running in it (ssh dropped, Claude exited, you forgot where you
   were) is listed with its branch, changes and last message, with **Attach / Resume** (Claude `--continue` in that same worktree)

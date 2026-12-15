@@ -17,13 +17,12 @@ This document is the contract for running it anywhere: what it needs, how to set
 - **Wall:** the terminals you pick (every Claude and Codex session until you pick), tiled to fill the screen, each live and typeable.
   A tile is green when its agent is done, yellow while it works, orange when Claude or Codex asks you something, flashing red, with the command in its header, when one needs your permission (Codex state is read off its screen).
   After 10 minutes with nothing happening, a finished agent waiting on you pulses slowly; a plain terminal dims (hover or click it to light it up).
-  Fullscreen with ⌘⇧F (Esc still reaches the terminal; hold Esc to leave), double-click a tile's bar or ⌘⇧↵ to zoom it to the whole wall, ⌘⇧[ ⌘⇧] to step through tiles. By default the wall is in columns by repo (Ditto / UGC / Other; set the names in the picker or with + column, each takes every repo whose name contains it), or one grid. Each column has its own color and a scrolling ticker bar; its + starts Claude or Codex in one of its repos, puts back its sessions that are off the wall, or removes the column. Drag a tile by its bar to rearrange it within its column (or ⌘⇧← ⌘⇧→ to move the one you are in).
+  Fullscreen from the wall bar (Esc still reaches the terminal; hold Esc to leave); double-click a tile's bar to zoom it to the whole wall. By default the wall is in columns by repo (Ditto / UGC / Other; set the names in the picker or with + column, each takes every repo whose name contains it), or one grid. Each column has its own color and a scrolling ticker bar; its + starts Claude or Codex in one of its repos, puts back its sessions that are off the wall, or removes the column. Drag a tile by its bar to rearrange it within its column.
 - **Resources:** Mac memory, swap and CPU over time, and memory by tree.
 - **Trees, Sessions, Processes, Cleanup:** every dev server with its real memory, idle and orphan cleanup (including closing a session left idle after `/clear`, 5 min by default), a cap on how many trees run at once, and Close tree (stop its processes, return the worktree, close its tab).
 - **Proof:** screenshots and test output that sessions send you with `pebtree proof`.
 - **Journal:** one entry per day, written from your GitHub history by a Claude skill.
 - **Look:** one dark, minimal style modeled on the stacked.com dashboard: near-black, hairline borders, no shadows. The only setting is the font (Inter + Roboto Mono by default), in Settings → Appearance.
-- **Keyboard:** `/` command bar, `⌘[` `⌘]` pages, `⌘⇧[` `⌘⇧]` cards, `⌘Z` reopen the session you just answered, `?` for the full list.
 
 ## Requirements
 
